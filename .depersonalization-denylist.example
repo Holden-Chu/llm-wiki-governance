@@ -1,0 +1,18 @@
+# Optional local de-personalization denylist — copy this to `.depersonalization-denylist`
+# (which is gitignored, so your literals never ship) and add your own.
+#
+# The committed scanner (scripts/check_depersonalization.py) checks only GENERIC personal-info
+# patterns — absolute home paths, emails, dev-timeline dates, CJK — which name no one. Add your
+# deployment-specific literals here and a LOCAL run will also flag them across the whole repo,
+# WITHOUT putting your name/paths/tool names into a published file.
+#
+# Format: one Python regular expression per line. Lines starting with `#` and blank lines are
+# ignored. Each line becomes one leak-critical pattern.
+#
+# Examples (replace with your own — these are placeholders, not real values):
+# \bYourName\b
+# YourOrgName
+# YourVaultPathToken|AnotherSyncPathToken
+# \bYourPrivateToolName\b
+# \bYourInternalProjectCodename\b
+# your-private-topic-tag|another-private-topic

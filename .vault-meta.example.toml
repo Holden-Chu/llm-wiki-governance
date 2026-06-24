@@ -1,0 +1,48 @@
+# .vault-meta.example.toml — copy to `.vault-meta.toml` in your vault root and edit.
+#
+# Per-deployment config read by lib/vault_meta.py. Tool-neutral: Claude and Codex
+# read this one file via the loader (no adapter). The real `.vault-meta.toml` is
+# gitignored — only this `.example` is committed.
+#
+# Modes: drop an empty `.llm-wiki-managed` file next to your `.vault-meta.toml` to run
+# in "canonical" mode (a missing/invalid config then FAILS LOUD instead of using the
+# loader's neutral defaults). A fresh template with no sentinel uses defaults.
+
+[user]
+display_name = "Your Name"     # your display name / handle (metadata)
+name = "Your Name"             # metadata only — not injected
+
+[language]
+writeback_label = "English"    # the language the pipeline writes wiki pages + reports in
+writeback_code  = "en"         # machine code — not injected
+
+[vault]
+root = "."
+marker = "# My Knowledge Base"  # the heading your root instructions file (CLAUDE.md / AGENTS.md) must carry
+
+[vault.folders]                 # rename to match your vault layout if different
+raw = "raw"
+dialogs = "dialogs"
+writings = "writings"
+wiki = "wiki"
+governance = "_governance"
+proposals = "_proposals"
+campaigns = "_campaigns"
+
+[tiers]
+default = "deep"                # fast | medium | deep — the depth ceiling per run
+
+[tiers.autonomous_deep]         # autonomous-mode deep-tier fallbacks
+all_cross_family_unavailable = "downgrade_to_medium"
+content_disagree = "defer"
+
+[review_mode]
+default = "supervised"          # supervised (human approves each write) | autonomous (critic-gated)
+
+[critic.gate]
+# OSS default = "downgrade": most adopters won't have all three analyzer CLIs installed,
+# so a missing cross-family critic degrades the tier rather than blocking. Set to "block"
+# to require a cross-family pass (the strict cross-model-review posture).
+cross_family_unavailable = "downgrade"
+same_family = "claude"                  # your primary drafting family
+cross_families = ["codex", "gemini"]    # families used for the independent cross-check

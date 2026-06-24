@@ -1,0 +1,13 @@
+# Per-deployment private config (copy .vault-meta.example.toml -> .vault-meta.toml)
+.vault-meta.toml
+
+# Optional local de-personalization denylist (copy .example -> this; holds your private
+# literals — name / paths / internal names — so they never ship). See scripts/check_depersonalization.py
+.depersonalization-denylist
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store

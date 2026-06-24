@@ -1,0 +1,12 @@
+{
+  "event": "distill-stageb",
+  "targets": [
+    "wiki/sources/example-source.md",
+    "wiki/concepts/example-concept.md",
+    "wiki/index.md",
+    "wiki/log.md"
+  ],
+  "created": "2026-01-01T12:00:00+00:00",
+  "ttl_minutes": 30,
+  "run_id": "example-run-id"
+}

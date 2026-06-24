@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: De-personalization guard (must be 0 leak-critical)
+        run: python3 scripts/check_depersonalization.py
+
+      - name: lib self-tests (stdlib only)
+        run: python3 lib/write_auth.py --self-test
+
+      - name: config loader smoke
+        run: |
+          mkdir -p /tmp/v
+          cp .vault-meta.example.toml /tmp/v/.vault-meta.toml
+          python3 lib/vault_meta.py --vault /tmp/v
+
+      - name: example config + plugin manifest parse
+        run: |
+          python3 -c "import tomllib; tomllib.load(open('.vault-meta.example.toml','rb')); print('toml ok')"
+          python3 -c "import json; json.load(open('.claude-plugin/plugin.json')); print('json ok')"
+
+      - name: agent parity (claude .md <-> codex .toml)
+        run: python3 scripts/check_parity.py
+
+      - name: packet linter self-test (English placeholder detection)
+        run: python3 skills/ingest/scripts/packet_linter.py --self-test
+
+      - name: write-path hook fixtures (detection + W1 commit-auth + W3 revert)
+        run: |
+          bash hooks/test_vault_hooks.sh
+          bash hooks/test_vault_pre_commit.sh
+          bash hooks/test_vault_postcheck.sh

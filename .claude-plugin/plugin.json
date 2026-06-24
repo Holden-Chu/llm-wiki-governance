@@ -1,0 +1,17 @@
+{
+  "name": "llm-wiki-governance",
+  "version": "0.1.0",
+  "description": "Multi-agent knowledge-distillation pipeline: compile notes into a curated wiki via a 5-role pipeline (Question/Reader/Comparator/Distiller/Critic) with an independent cross-family critic. Config-driven and tool-neutral (Claude + Codex).",
+  "author": {
+    "name": "llm-wiki-governance contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "knowledge-management",
+    "wiki",
+    "distillation",
+    "multi-agent",
+    "claude",
+    "codex"
+  ]
+}
