@@ -1,4 +1,4 @@
-# Lint health-checks (Checks 1–15) — extracted from lint/SKILL.md (WS5)
+# Lint health-checks (Checks 1–15)
 
 > Detailed check logic + report-section formats. SKILL.md keeps a 15-row overview + this pointer. §-references unchanged.
 
@@ -121,52 +121,19 @@ WHERE proposed_concepts != [] OR proposed_entities != []
 
 → Report: list the proposed-but-unbuilt pages with their first appearance, and recommend "promote to wiki/concepts/ now, or remove from proposed list if no longer relevant." Threshold: flag any proposal that has appeared in ≥3 source frontmatters or has been pending for >30 days.
 
-### 12. Article process docs lifecycle
+### 12. Stale shipped-article drafts
 
-Articles that needed visual companions live as a pair:
-- Main draft: `writings/articles/<slug>.md`
-- Process folder: `writings/articles/<slug>/` (source-brief, copy-approved, visual-contract, prompts/, qa-notes, _variants/)
-- Final media: `assets/articles/<slug>/` (cover, carousel/, 3-layer.svg, logos/, _variants/)
-
-After `status: shipped`, process docs and variants become candidates for cleanup. See `${CLAUDE_PLUGIN_ROOT}/visual-handoff.md` for the workflow.
-
-#### 12a. Process docs promote-or-delete (shipped + 60 days)
+Articles in `writings/articles/` marked `status: shipped` whose draft is older than 60
+days: surface them so reusable insight can be promoted to `wiki/` (concepts / syntheses)
+or the draft archived. Advisory only.
 
 ```dataview-pseudocode
 FROM "writings/articles"
 WHERE type = "article" AND status = "shipped"
-  AND has_sibling_folder(file.name)
   AND file.mtime < date(today) - dur(60 days)
 ```
 
-For each shipped article with a process folder older than 60 days post-ship, list the contents and recommend:
-- `source-brief.md` → promote pattern to `wiki/concepts/` if reusable; otherwise delete
-- `copy-approved.md` → main draft is now single source of truth; delete
-- `visual-contract.md` → promote to `wiki/syntheses/visual-contract-pattern.md` if generalizable; otherwise delete
-- `prompts/` → promote successful prompts to `wiki/syntheses/prompt-patterns.md`; otherwise delete
-- `qa-notes.md` → extract rejection criteria into `EXTEND.md` if reusable; otherwise delete
-
-#### 12b. Variant cleanup (shipped + 30 days)
-
-```dataview-pseudocode
-FROM "assets/articles/<slug>/_variants"
-JOIN main article at "writings/articles/<slug>.md"
-WHERE main.status = "shipped" AND main.shipped_date < date(today) - dur(30 days)
-```
-
-Failed/superseded versions kept for visual reference. After 30 days post-ship, recommend deletion unless explicitly marked as positive reference (e.g. v1 visual richness reference). Same rule applies to `writings/articles/<slug>/_variants/` process docs.
-
-#### 12c. Missing process trail (advisory only)
-
-Articles with `status: shipped` that have **no** corresponding process folder. This is **advisory**, not an error — many articles ship without visual companions or process artifacts. Surface as informational so user can decide whether the trail is missing (worth backfilling) or intentionally absent.
-
-```dataview-pseudocode
-FROM "writings/articles"
-WHERE type = "article" AND status = "shipped"
-  AND NOT has_sibling_folder(file.name)
-```
-
-→ Report: "N shipped articles have no process folder — confirm intentional vs. missing trail."
+→ Report: "N shipped article drafts are >60 days old — promote reusable insight to wiki/ or archive."
 
 ### 13. Epistemic page-type lint
 
@@ -190,7 +157,7 @@ Still bound by the golden rule "report only": FAIL is a **report level**, not an
 #### 13a. Source pages missing evidence payload
 
 Flag `wiki/sources/` pages that appear to have:
-- no `## Concrete examples` / `## Concrete examples` / equivalent section despite the raw source containing examples, metrics, case studies, workflows, or named anecdotes
+- no `## Concrete examples` / equivalent section despite the raw source containing examples, metrics, case studies, workflows, or named anecdotes
 - curator interpretation mixed into TL;DR or key points without being marked as inference / relationship to wiki
 - no limitations / open questions for secondary summaries or low-confidence material
 
@@ -260,9 +227,9 @@ For every candidate (including existing `status: open` items already in the queu
 | G-… | scope_drift | [[c]] | dismiss | on re-inspection this is single-page → re-file as `kind: redistill` | — |
 ```
 
-- `fast` (was `speedy`) = admission is the **route whitelist in the ingest spec §12.3** (keep / defer / dismiss / delete-with-zero-real-inbound / pure-title rename with inbound ≤2) — **any content-moving route (merge / source-only / split) is never fast** (floors at `deep`). After the user approves the route it goes **straight to governance Stage B** (still the full write-back contract: link rewrite + index/log + git; only the debate is skipped). Fast outcomes are voidable: any later load-bearing objection reopens them.
+- `fast` = admission is the **route whitelist in the ingest spec §12.3** (keep / defer / dismiss / delete-with-zero-real-inbound / pure-title rename with inbound ≤2) — **any content-moving route (merge / source-only / split) is never fast** (floors at `deep`). After the user approves the route it goes **straight to governance Stage B** (still the full write-back contract: link rewrite + index/log + git; only the debate is skipped). Fast outcomes are voidable: any later load-bearing objection reopens them.
 - `medium` = the §11.6 debate with a same-family critic only (no cross-family / moderator).
-- `deep` (was `debate`) = structurally contested / content-moving; the full cross-family critic + moderator debate. `medium`/`deep` both run via `/lint governance` (this skill).
+- `deep` = structurally contested / content-moving; the full cross-family critic + moderator debate. `medium`/`deep` both run via `/lint governance` (this skill).
 - `dismiss` = withdrawn (candidate doesn't hold, or belongs to another flow); mark `status: dismissed`.
 - **Bundle related candidates** (e.g. a merge + rename on the same page are judged together).
 

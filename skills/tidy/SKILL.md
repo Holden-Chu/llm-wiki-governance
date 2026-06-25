@@ -22,7 +22,7 @@ This skill is **global** but operates on knowledge-vault-relative paths (`wiki/`
 - Tidy runs frequently (every time new captures arrive); ingest runs less often
 - Tidy only touches frontmatter — cheap, safe, batchable
 - Ingest is heavy (reads body, proposes multiple wiki/ pages, runs gated write-back) — keep it focused
-- Web Clipper and defuddle leave `topic` / `tags` empty on capture; this skill is where that gap closes
+- Web Clipper (and similar importers) leave `topic` / `tags` empty on capture; this skill is where that gap closes
 
 ## Trigger
 
@@ -122,7 +122,7 @@ Per-folder write rules (this is the part most likely to go wrong if you skim):
 **`dialogs/`** — strict mode with hard preservation:
 - May write: `topic`, `tags`, `status`, `dialog_type` (the last only if absent — add it per `dialogs/instructions.md`'s enum, e.g. `decision-rca | exploration`; never overwrite an existing value).
 - **Must preserve untouched**: `participants`, `date`, `last_updated`, **`dialog_type` (once set)**.
-- Rationale: those pipeline/identity fields desync the dialog from its sync backend or mis-type it if broken. `dialog_type` is a known field — **never flag it as schema drift or strip it** (R11). If any preserved field is already malformed, do NOT attempt to "fix" it — flag to the user and stop.
+- Rationale: those pipeline/identity fields desync the dialog from its source tooling or mis-type it if broken. `dialog_type` is a known field — **never flag it as schema drift or strip it** (R11). If any preserved field is already malformed, do NOT attempt to "fix" it — flag to the user and stop.
 
 **`writings/fleeting/`** — strict mode (same as specs/articles):
 - May write: `topic`, `tags`, schema repairs
@@ -142,7 +142,7 @@ Per-folder write rules (this is the part most likely to go wrong if you skim):
 
 ### Body-format normalization (tidy, R22 — format only, never content)
 
-`tidy` extends `tidy` (frontmatter) with **body-format** normalization. **Content is never touched** — words, numbers, claims, ordering all preserved.
+Body-format normalization extends the frontmatter `tidy`. **Content is never touched** — words, numbers, claims, ordering all preserved.
 - **`dialogs/` and `writings/`** (mutable): free to normalize whitespace, heading levels, list markers, stray-fence repair.
 - **`raw/`** (capture, near-immutable): **only while `ingested: false`**, **format only** — whitespace / line-wrap / fence repair with **every word byte-for-byte, typos included** (`raw/instructions.md` §Hard-rules carve-out). `git` diff is the backstop (zero word changes); `autonomous` flags it for human diff review. Once `ingested: true` the body is fully locked. *(The `vault-write-guard` hook still blocks raw body edits strictly — git review is the live enforcement until the hook learns byte-preservation.)*
 - **`wiki/`** is **not** tidy's surface — wiki bodies are owned by ingest Stage B.
@@ -159,7 +159,7 @@ Respond in the vault's **write-back language** (`language.writeback_label`, reso
 Processed N files:
 - raw/: 5 had topic/tags filled in
 - dialogs/: 2 had status filled in
-- writings/fleeting/: 1 schema fix (remaining empty tags skipped per the rules)
+- writings/fleeting/: 1 schema fix (remaining tags couldn't be inferred — left for lint to re-review)
 
 Taxonomy evolution:
 - Added `#tag-c` to wiki/tags.md (topic-a subtopic)
@@ -169,7 +169,7 @@ Skipped:
 - raw/example-already-ingested.md (already ingested:true, locked per the whitelist rule)
 
 Next-step suggestions:
-- 5 raw/ files now have tags filled in; you can run /ingest (fast or deep) to bring them into the wiki
+- 5 raw/ files now have tags filled in; you can run /ingest (fast / medium / deep) to bring them into the wiki
 ```
 
 ## Failure modes & handling
@@ -190,7 +190,7 @@ Next-step suggestions:
 1. **Only modify frontmatter. Never touch the body.** Classification is metadata work; content is sacred.
 2. **New tags require user confirmation before entering `wiki/tags.md`.** A taxonomy that grows automatically becomes incoherent fast. The user is the only authority on what belongs in the vocabulary.
 3. **`raw/` immutability defers to `raw/instructions.md`.** The tidy whitelist exists only because that file explicitly grants it; once `ingested: true`, the whitelist no longer applies and the file is fully locked.
-4. **`dialogs/` AI-pipeline fields (`participants`, `date`, `last_updated`) are off-limits.** Touching them desyncs the dialog sync backend.
+4. **`dialogs/` AI-pipeline fields (`participants`, `date`, `last_updated`) are off-limits.** Touching them desyncs the dialog's external sync (if you keep one).
 5. **Existing taxonomy > new taxonomy.** If an existing tag fits with 70% accuracy, prefer it over proposing a more precise new one. Taxonomy churn has real cost.
 6. **Respond to the user in the vault's write-back language** (`language.writeback_label`, resolved at preflight). Match the vault's conversation convention (per `context/conventions.md`).
 7. **Append to `wiki/log.md`** when the run finishes:

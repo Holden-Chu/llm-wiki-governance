@@ -1,0 +1,28 @@
+version: 1
+purpose: >
+  Claude Code and Codex run the SAME pipeline roles through tool-native adapters: Claude reads
+  agents/claude/*.md, Codex reads agents/codex/*.toml. This file records the intended SEMANTIC
+  PARITY between the two adapter sets — same roles, same structured-return labels, same gates — so
+  a change to one format always has a counterpart in the other.
+
+strategy:
+  shared_source: "per-tool files under agents/{claude,codex}; same-format runtime symlinks are fine, but one file is never shared across .md/.toml"
+  generation: "manual adapters, kept in parity by review"
+
+# The role + cross-family-critic agents, each shipped in BOTH formats. Parity = same behavior
+# across the two formats.
+agents:
+  ingest-question:   { claude: agents/claude/ingest-question.md,   codex: agents/codex/ingest-question.toml,   modes: [extraction, governance] }
+  ingest-reader:     { claude: agents/claude/ingest-reader.md,     codex: agents/codex/ingest-reader.toml,     modes: [extraction, governance] }
+  ingest-comparator: { claude: agents/claude/ingest-comparator.md, codex: agents/codex/ingest-comparator.toml, modes: [extraction, governance] }
+  ingest-distiller:  { claude: agents/claude/ingest-distiller.md,  codex: agents/codex/ingest-distiller.toml,  modes: [extraction, governance] }
+  ingest-critic:     { claude: agents/claude/ingest-critic.md,     codex: agents/codex/ingest-critic.toml,     modes: [extraction, governance] }
+  claude-analyzer:   { claude: agents/claude/claude-analyzer.md,   codex: agents/codex/claude-analyzer.toml }
+  codex-analyzer:    { claude: agents/claude/codex-analyzer.md,    codex: agents/codex/codex-analyzer.toml }
+  gemini-analyzer:   { claude: agents/claude/gemini-analyzer.md,   codex: agents/codex/gemini-analyzer.toml }
+
+parity_rule: >
+  When you change a role's behavior, its structured-return labels, or its gates in one format,
+  mirror the change in the other. The five ingest-* agents are dual-mode (extraction by default
+  via /ingest; governance via /lint governance). The three *-analyzer agents are the cross-family
+  critic adapters (one per model family).

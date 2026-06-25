@@ -50,7 +50,7 @@ def vault_root_for(rp):
                 return d
     return None
 
-# collect written paths + deletes from the patch (codex BLOCKER: deletes were ignored)
+# collect written paths + deletes from the patch
 paths, deletes = [], []
 try:
     if tool_name in ("Write", "Edit"):
@@ -153,15 +153,14 @@ for p in paths:
             msgs.append(revert(rp, vault))
         else:
             # guarded + unauthorized but no longer present → moved/renamed away (apply_patch
-            # `Move to:` to an unguarded path); restore the source from HEAD (codex NEW-ISSUE).
+            # `Move to:` to an unguarded path); restore the source from HEAD.
             cpv = subprocess.run(["git", "-C", str(vault), "checkout", "HEAD", "--", str(rel)],
                                  capture_output=True, text=True, timeout=15)
             if cpv.returncode == 0:
                 msgs.append(f"restored guarded {rel} moved/renamed away (from HEAD)")
     except Exception:
         continue
-# unauthorized DELETION of a guarded page → restore from HEAD (codex BLOCKER: deletes were
-# unhandled). A sanctioned delete (in the auth manifest) is left alone.
+# unauthorized DELETION of a guarded page → restore from HEAD. A sanctioned delete (in the auth manifest) is left alone.
 for p in deletes:
     try:
         rp = (p if p.is_absolute() else (pathlib.Path(cwd) / p)).resolve()

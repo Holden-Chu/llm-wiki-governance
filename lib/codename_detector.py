@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared codename detector — Part 1.7 A3 (single source of truth).
+"""Shared codename detector (single source of truth).
 
 Mechanical detector for pipeline process-language tokens leaked into wiki page
 bodies (the §5.15 / lint-13f boundary). One implementation, four mounts:

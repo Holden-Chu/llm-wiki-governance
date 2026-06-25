@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_governance_ready.py — WS7.3 enforcement: governance pre-write-back readiness check.
+"""check_governance_ready.py — governance pre-write-back readiness check.
 
 Before governance Stage B (spec §11.7 link-network rewrite) write-back, verify each `structural` candidate:
   (1) status is triaged (not open)

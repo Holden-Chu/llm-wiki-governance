@@ -1,4 +1,4 @@
-# Tier & contestability triage — extracted from distillation-pipeline.md (WS3 split)
+# Tier & contestability triage
 
 > Section number §12 preserved as stable anchor; cross-references (§N.M) unchanged — locate files via the Section Map in distillation-pipeline.md.
 
@@ -8,7 +8,7 @@ Every run — extraction or governance — starts with an explicit, auditable ti
 
 ### 12.1 Operational rule
 
-**The user-selected tier is a hard cost CEILING (default = the resolved `tiers.default`).** Within the ceiling, triage runs the **cheapest tier it can prove safe** — "not contested" is not enough; absence of proof routes UP to the ceiling, never above it. The burden of evidence is always on going cheaper, never on staying at the ceiling. A run **never auto-exceeds its ceiling**: a hard trigger (§12.4) that would need a tier *above* the ceiling is satisfied **up to the ceiling**, then files a gap candidate (§11.2) and flags it in the close-out — it does not silently blow the budget. **Exception — mandatory-floor routes (§12.3/§11.5, e.g. `merge` = deep):** a floor route cannot run *below* its floor (you cannot half-merge), so when its floor exceeds the ceiling it **defers** (files the candidate), it does **not** "complete at the ceiling" — completing-at-ceiling is only for extraction *depth*, where a shallower page is still valid. (At the default `deep` ceiling this is behaviourally identical to "deep is the default"; the ceiling only bites when the user caps lower.) **(Unified vocabulary, both run types: `fast` < `medium` < `deep`; governance's pre-unification `speedy`/`debate` = `fast`/`deep`.)**
+**The user-selected tier is a hard cost CEILING (default = the resolved `tiers.default`).** Within the ceiling, triage runs the **cheapest tier it can prove safe** — "not contested" is not enough; absence of proof routes UP to the ceiling, never above it. The burden of evidence is always on going cheaper, never on staying at the ceiling. A run **never auto-exceeds its ceiling**: a hard trigger (§12.4) that would need a tier *above* the ceiling is satisfied **up to the ceiling**, then files a gap candidate (§11.2) and flags it in the close-out — it does not silently blow the budget. **Exception — mandatory-floor routes (§12.3/§11.5, e.g. `merge` = deep):** a floor route cannot run *below* its floor (you cannot half-merge), so when its floor exceeds the ceiling it **defers** (files the candidate), it does **not** "complete at the ceiling" — completing-at-ceiling is only for extraction *depth*, where a shallower page is still valid. (At the default `deep` ceiling this is behaviourally identical to "deep is the default"; the ceiling only bites when the user caps lower.) **(Unified vocabulary, both run types: `fast` < `medium` < `deep`.)**
 
 - **Re-extraction (the only over-ceiling path):** lifting a page to a higher tier is a fresh run at a higher ceiling, never an automatic in-run jump. `depth: shallow|missing` marks a re-extraction candidate; an **explicit** user request to re-extract a named path **overrides the `ingested:` skip** (explicit request wins). Re-extraction only deepens (never downgrades), is bound by its own ceiling, and a failed re-extraction terminates without looping (F-A9).
 
@@ -30,7 +30,7 @@ Every run — extraction or governance — starts with an explicit, auditable ti
 
 ### 12.3 Governance admission — fast is a route whitelist (any content movement → deep)
 
-Fast (the renamed `speedy`) may only carry dispositions that **move no content between pages**:
+Fast may only carry dispositions that **move no content between pages**:
 - `keep`, `defer`, `dismiss`
 - `delete` only when real inbound links = 0 (mechanically counted; index/log historical mentions excluded)
 - `rename` only when inbound ≤ 2 AND the change is purely the title/slug (no content edit)
@@ -46,12 +46,12 @@ Any of these fires → automatic upgrade **up to the ceiling** (a need above the
 - **Location & nature:** campaign state lives under `_campaigns/<campaign-id>/` — **not** `_governance/` (that folder is the candidate queue: one candidate per file, deleted on resolution, §11.1; campaign state is a different species: it lives until P5 closure and is then archived, with the audit in `log.md`).
 - **Content:** the Curator-approved ontology verdicts AND the per-note tier plan, written at flow P2 approval.
 - **Wave structure (R24):** a campaign scopes by **topic → cluster → wave** (three layers, no fourth). The AI **proposes** the cluster/wave split, the Curator confirms at P2; wave grouping = topic affinity + source overlap, capped per wave (mechanics in the SKILL internal-orchestration section).
-- **Loading (first implementation, effective immediately):** every run's Read-first step MUST check for an active `_campaigns/*/binding-verdicts.md` and load it. File absent = no active campaign = skip silently (not an error). The SessionStart hook (when installed) is enforcement redundancy, not the primary mechanism.
+- **Loading:** every run's Read-first step MUST check for an active `_campaigns/*/binding-verdicts.md` and load it. File absent = no active campaign = skip silently (not an error). The SessionStart hook (when installed) is enforcement redundancy, not the primary mechanism.
 - **Deviation:** a route or tier contradicting the plan is never applied — it becomes a `verdict_drift` / `tier_drift` candidate.
 
 ### 12.6 Triage record (objectified, every run)
 
-Required output before the run proceeds: `recommended_route`, `alternative_routes[]` (mandatory — proof that other routes were considered), `hard_triggers[]`, `why_not_lower_tier` (or `why_not_deep`), `reopen_condition`. The run's `log.md` entry records the tier + the one-line why. (These records accumulate into the future lint advisory: "rate of fast-tier pages later re-distilled" = post-hoc triage accuracy.)
+Required output before the run proceeds: `recommended_route`, `alternative_routes[]` (mandatory — proof that other routes were considered), `hard_triggers[]`, `why_not_lower_tier` (or `why_not_deep`), `reopen_condition`. The run's `log.md` entry records the tier + the one-line why. (These records also support a lint advisory: "rate of fast-tier pages later re-distilled" = post-hoc triage accuracy.)
 
 ---
 

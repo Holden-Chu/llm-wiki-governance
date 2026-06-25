@@ -1,11 +1,11 @@
 ---
 name: ingest
-description: "The knowledge-wiki EXTRACTION pipeline skill (the compile/write side). (1) /ingest — deep-ingest ONE note (a file in raw/, dialogs/, or writings/) into a gated wiki proposal via a 5-role pipeline + cross-model critic; use for any ask to compile/ingest a note into the wiki with real depth ('ingest this deeply', 'properly ingest this'). (2) /ingest fast — single-pass shallow compile for simple notes. (3) tiers fast/medium/deep and single-or-batch scope (process a batch / process a batch of notes / cluster campaign) are chosen at kickoff (R25); flow is internal, not a typed command (R21). Stage A is read-only; only the human-approved (or autonomous critic-gated) Stage B writes. Do NOT use for knowledge questions (/query), frontmatter/format normalization (/tidy), health checks AND governance resolution (/lint — incl. /lint governance, which absorbed the governance layer in R21), writing articles, saving a conversation, or ad-hoc single-page edits."
+description: "The knowledge-wiki EXTRACTION pipeline skill (the compile/write side). (1) /ingest — deep-ingest ONE note (a file in raw/, dialogs/, or writings/) into a gated wiki proposal via a 5-role pipeline + cross-model critic; use for any ask to compile/ingest a note into the wiki with real depth ('ingest this deeply', 'properly ingest this'). (2) /ingest fast — single-pass shallow compile for simple notes. (3) tiers fast/medium/deep and single-or-batch scope (process a batch / process a batch of notes / cluster campaign) are chosen at kickoff (R25); flow is internal, not a typed command. Stage A is read-only; only the human-approved (or autonomous critic-gated) Stage B writes. Do NOT use for knowledge questions (/query), frontmatter/format normalization (/tidy), health checks AND governance resolution (/lint — incl. /lint governance), writing articles, saving a conversation, or ad-hoc single-page edits."
 ---
 
 # Ingest — the knowledge-wiki pipeline (compile + govern + orchestrate)
 
-The **extraction side** of the user's knowledge wiki — compiling notes into the wiki at three tiers: **fast / medium / deep** (single or batch scope, chosen at kickoff). **Governance resolution moved to `/lint` (R21)**; batch/campaign orchestration is **internal** (R21), not a typed `flow` command. One invariant: **analysis is read-only; only the gated write-back writes** — the human per-item (supervised) or the tier's critic gate (autonomous), §2.
+The **extraction side** of the user's knowledge wiki — compiling notes into the wiki at three tiers: **fast / medium / deep** (single or batch scope, chosen at kickoff). **Governance resolution lives in `/lint`**; batch/campaign orchestration is **internal**, not a typed `flow` command. One invariant: **analysis is read-only; only the gated write-back writes** — the human per-item (supervised) or the tier's critic gate (autonomous), §2.
 
 This file only **sequences and gates**. The single source of truth is `${CLAUDE_PLUGIN_ROOT}/pipeline/distillation-pipeline.md` (skill-relative) — **read it first**: §2 Stage A/B iron rule, §5 write gates, §8 handoff contract, §9 orchestrator + Stage B write-back (incl. the Crystallize write path). (§11 governance sub-mode is in this shared spec but executed by `/lint governance`, not ingest — R21.) Role logic lives in the five `ingest-*` role agents (per-runtime adapters: Claude `${CLAUDE_PLUGIN_ROOT}/agents/claude/ingest-*.md`, Codex `${CLAUDE_PLUGIN_ROOT}/agents/codex/ingest-*.toml`, parity via `agent-parity.yaml`). Do not duplicate the doc or the agents here — drift is the enemy.
 
@@ -20,7 +20,7 @@ Why a pipeline and not one pass: a single read produces a competent-looking summ
 - **Read first** · **Mode overview** · **Shared invariants**
 - **Mode: fast** — single-pass → `depth: shallow`
 - **Mode: deep / medium** — Execution modes · Review mode · Stage A sequence · Rounds · Deadlock exit · Assemble proposal · Stage B
-- **Governance resolution** — moved to `/lint` (R21)
+- **Governance resolution** — handled by `/lint`
 - **Internal orchestration** — kickoff · progress · autonomous close-out · close-out housekeeping · metadata · bootstrap · campaign
 - **Failure modes** · **Golden rules** · **Final report**
 
@@ -56,7 +56,7 @@ This skill is **global** but its paths are **vault-relative**, so it is only cor
    - **Ask (interactive):** surface the resolved defaults **and** the alternatives and get the user's confirm-or-override **before P1** (the R25 questionnaire — `references/orchestration.md`; applies to **every** run, not only batch). **Announcing a default is NOT asking** — present it as a question.
    - **Record (the teeth):** write the outcome into the run ledger — persisted runs (medium/deep) → `_proposals/<run-id>/STATUS.md` carries `kickoff: { tier, review_mode, source: flag|question|headless }`; fast single-pass → the §12.6 triage record carries the same. **Stage B preflight (§9) MUST confirm this record before generating the write-auth — absent (or `source: headless` on an interactive run) → ABORT, do not write.** A skipped gate therefore blocks the write, not merely a prose "MUST".
    - **Headless (tight):** `source: headless` is allowed **only** with explicit `--headless` or CI/cron wrapper evidence (logged as `headless_evidence`); it then uses the resolved config defaults. An **interactive runtime is barred from `source: headless`** — Claude `/ingest`, Codex `$ingest` in Desktop, and any **human-launched `codex exec`** count as interactive (being a CLI does NOT make a run headless). Ambiguous → **fail-closed: ask.** Explicit `--tier` / `--review` flags pre-satisfy the ask (`source: flag`).
-   *(A0 hardening — both Claude and Codex orchestrators skipped this while it lived only in the batch/campaign section; mechanism per codex review, see decisions-log #9.)*
+   *(A0 hardening: this kickoff gate applies to every run, not only batch/campaign.)*
 
 ## Read first (every run)
 
@@ -74,7 +74,7 @@ This skill is **global** but its paths are **vault-relative**, so it is only cor
 | **deep** (default; incl. re-distill) | `/ingest [src]` | 5 roles + two-family critic + moderator | §9 Stage B | §9.5 two-verdict gate, then per-item Curator approval |
 | **batch** (a *scope*, not a command) | `/ingest` + batch scope at kickoff (R25) | internal flow orchestration over the tiers above | each tier's contract | each gate belongs to the tier it drives |
 
-> **Governance resolution lives in `/lint governance`** (R21 — moved to lint, which already detected/filed candidates). **flow** is now internal orchestration, **not** a typed command (R21) — batch is a scope chosen at kickoff. `/ingest` itself is **extraction only**.
+> **Governance resolution lives in `/lint governance`** (which already detects/files the candidates). Batch/campaign orchestration is internal, **not** a typed command — batch is a scope chosen at kickoff. `/ingest` itself is **extraction only**.
 
 Trigger notes: with no path, list candidates and let the user pick. Natural-language triggers — extraction: "ingest/compile this deeply", "properly ingest this", "process this batch of notes" (process a batch of notes, → batch scope), weekly maintenance / cluster campaigns (batch scope). Governance phrasings ("process the governance queue", "resolve these candidates", "merge/rename/delete these wiki pages") route to **`/lint governance`**.
 
@@ -90,7 +90,7 @@ Trigger notes: with no path, list candidates and let the user pick. Natural-lang
 
 **Admission is governed by §12, not by judgment: the ceiling defaults to `deep`; fast must be EARNED by passing ALL five predicates** (F1 structure whitelist + ~800-word cap; F2 zero NEW pages/tags — discovering a warranted one mid-run **aborts fast and escalates up to the ceiling**; F3 mini-comparator with unambiguous placement; F4 zero contradictions; F5 `why_not_deep` cites evidence per predicate). Produce the §12.6 triage record before proceeding; the run's log entry records tier + why. Upgrades are automatic and free **within the ceiling** (a need above the ceiling → gap candidate, §12.1); silent downgrades never happen (`tier_drift` candidate + ask). Fast outcomes are voidable (§12.1).
 
-One combined pass produces the **same §6 proposal shape** (candidate source page + minimal deltas + conflicts; `Proposed NEW pages` empty per F2) — no 5-role pipeline, no critic gate (invariant 3). **It still drafts on the `wiki/instructions.md` page-type template — the template is tier-invariant (same skeleton + frontmatter as medium/deep, only shallower), so a fast page is format-complete, never a degraded shape; the A3 codename detector still scans every body before write-back (§5.15, all tiers).** Same §9 Stage B write-back. Writes `depth: shallow`. The §11.2 filing duty still applies. (Fast tier replaced a legacy single-pass compile — removed in an earlier version.)
+One combined pass produces the **same §6 proposal shape** (candidate source page + minimal deltas + conflicts; `Proposed NEW pages` empty per F2) — no 5-role pipeline, no critic gate (invariant 3). **It still drafts on the `wiki/instructions.md` page-type template — the template is tier-invariant (same skeleton + frontmatter as medium/deep, only shallower), so a fast page is format-complete, never a degraded shape; the A3 codename detector still scans every body before write-back (§5.15, all tiers).** Same §9 Stage B write-back. Writes `depth: shallow`. The §11.2 filing duty still applies.
 
 (Either runtime can run ingest; the cross-model critic is then a different family — see Execution modes.)
 
@@ -106,9 +106,9 @@ Candidates: a fresh source (`ingested: false`) that warrants depth, **or** a **r
 
 Execution modes (Mode 1 Claude / 2 Codex spawn_agent / 3 Codex CLI), Review mode (supervised/autonomous), Stage A sequence (5 roles + `_proposals/` persistence), Rounds (cap 2), Deadlock exit (`pre_existing`), Assemble the §6 proposal, Stage B write-back — full detail in `references/orchestration.md`. The contracts themselves live in `${CLAUDE_PLUGIN_ROOT}/pipeline/`: iron rule §2, reject gates §5, handoff §8, orchestrator + Stage B §9.
 
-## Governance resolution — moved to `/lint` (R21)
+## Governance resolution — handled by `/lint`
 
-Governance resolution (resolving the `_governance/` queue — merge / rename / delete / source-only across existing pages, via the §11 debate + §11.7 link-network rewrite) **moved to the lint skill** (R21 — lint absorbed the governance resolution layer; it already *detected/filed* candidates, now it *resolves* them too). **`/ingest` is now pure extraction** (fast / medium / deep). The shared `ingest-*` role agents are still spawned in `mode: governance`, but orchestrated by **`/lint governance`**. See the **lint SKILL** + spec §11. (Only `kind: redistill` single-page candidates come back to `/ingest` as a re-distill — §9 Stage B, §11.1.)
+Governance resolution (resolving the `_governance/` queue — merge / rename / delete / source-only across existing pages, via the §11 debate + §11.7 link-network rewrite) **handled by the lint skill** (it already *detects/files* the candidates and now *resolves* them too). **`/ingest` is now pure extraction** (fast / medium / deep). The shared `ingest-*` role agents are still spawned in `mode: governance`, but orchestrated by **`/lint governance`**. See the **lint SKILL** + spec §11. (Only `kind: redistill` single-page candidates come back to `/ingest` as a re-distill — §9 Stage B, §11.1.)
 
 ### Internal orchestration (batch / campaign) → `references/orchestration.md`
 
@@ -150,4 +150,4 @@ Open questions / contradictions: ...
 
 ## Validating this skill (when you change it)
 
-Run one source end-to-end and inspect each handoff (§8 acceptance is in design doc §10). For rigor, eval against the §10 hard cases (thin / multi-topic / contradictory / no-example / heavy-overlap), using a legacy single-pass compile from git history as the comparison baseline — the whole point is deeper, more differentiated pages. (use an eval/benchmark harness for that.)
+Run one source end-to-end and inspect each handoff (§8 acceptance is in design doc §10). For rigor, eval against the §10 hard cases (thin / multi-topic / contradictory / no-example / heavy-overlap) — the whole point is deeper, more differentiated pages.

@@ -1,8 +1,8 @@
 # Distillation Pipeline — Design Spec
 
-> **Status:** draft v0.9 (WS3 multi-file split; §N anchors preserved) (adds §12 Tier & contestability triage: F1–F5 fast predicates, governance fast route whitelist, one-way ratchet, `_campaigns/` binding tier plan; v0.7 added §11 Governance sub-mode)
+> Multi-file spec (this directory). Section anchors `§N.M` are stable across the split files — see the Section Map below.
 > **Nature:** shared reference. NOT a runnable skill — it is *read*, never *triggered*.
-> **Canonical:** `${CLAUDE_PLUGIN_ROOT}/pipeline/distillation-pipeline.md` — the single source of truth, in the shared `pipeline/` engine layer (`exposure: none` — read by **absolute path**, NOT runtime-symlinked; see tool-map `engine_layer`). The `ingest`/`lint`/`query` skills and the `ingest-*` agents reference it by absolute path.
+> **Canonical:** `${CLAUDE_PLUGIN_ROOT}/pipeline/distillation-pipeline.md` — the single source of truth, in the shared `pipeline/` directory — read by **absolute path**, not runtime-symlinked. The `ingest`/`lint`/`query` skills and the `ingest-*` agents reference it by absolute path.
 > **Role agents** are per-tool adapters (`${CLAUDE_PLUGIN_ROOT}/agents/claude/ingest-*.md`, `${CLAUDE_PLUGIN_ROOT}/agents/codex/ingest-*.toml`), kept in semantic parity via `agent-parity.yaml` — not copies of this doc.
 
 ---
@@ -10,7 +10,7 @@
 
 ## Contents & Section Map
 
-This spec is split into multiple files starting from WS3 (same directory `pipeline/`). Section numbers `§N.M` are kept as **stable anchors** — all cross-references (e.g. §5.15, §9.5, §11.7) keep the same text and locate the file via the table below.
+This spec is split into multiple files (same directory `pipeline/`). Section numbers `§N.M` are kept as **stable anchors** — all cross-references (e.g. §5.15, §9.5, §11.7) keep the same text and locate the file via the table below.
 
 | § | Topic | File |
 |---|---|---|
@@ -27,7 +27,7 @@ This spec is split into multiple files starting from WS3 (same directory `pipeli
 | §10 | done = acceptance | this file |
 | §11 | governance sub-mode(11.1–11.8)| `mode-governance.md` |
 | §12 | tier & contestability triage(12.1–12.6)| `tiers.md` |
-| — | Resolved decisions / Open items / iteration history | `decisions-log.md` |
+| — | Resolved decisions / runtime caveats | `decisions-log.md` |
 
 > Note: `§13e`/`§13f` are check numbers of the **lint skill** (see `${CLAUDE_PLUGIN_ROOT}/skills/lint/`), not §s of this pipeline; references to them inside the pipeline point to lint's detection.
 
@@ -62,9 +62,9 @@ Consumers (each read this doc; none of them is "triggered" by it — a command i
 
 | Consumer | Triggered by | Reads this doc for |
 |---|---|---|
-| `ingest` skill (orchestrator) | `/ingest [file]` (`$ingest` on Codex) | the role pipeline + the §9 orchestrator contract (incl. Stage B write-back). (a legacy single-pass compile is not a consumer) |
+| `ingest` skill (orchestrator) | `/ingest [file]` (`$ingest` on Codex) | the role pipeline + the §9 orchestrator contract (incl. Stage B write-back). |
 | the role agents (`ingest-*`) | spawned by the pipeline | their own job + reject authority |
-| internal orchestration (R21) | `/ingest` batch scope / `/lint` | the internal batch driver over the extraction tiers + lint's governance — **not a typed command** (flow dissolved, R21); a future V2 dynamic-workflow script may replace the driver (contract unchanged) |
+| internal orchestration | `/ingest` batch scope / `/lint` | the internal batch driver over the extraction tiers + lint's governance — **not a typed command** |
 | `query` skill (read side) | `/query` crystallization, Curator-approved | the **Crystallize write path** section (under §9) ONLY — its single sanctioned write route |
 
 `query` is a **read-side** skill, not a pipeline consumer — with one exception: it consumes the **Crystallize write path** section (under §9) for its only write route (crystallization triage hands the approved draft to that transaction; query carries no write rules of its own). **`lint` is not a pipeline consumer** — it reads `wiki/instructions.md` for its cross-page checks — but it **does read §11.1 of this doc for the governance candidate schema** (lint is one of the queue's producers; the schema is owned here so producers and the consumer never drift).
@@ -95,7 +95,7 @@ The four page types and their "can / cannot contain" definitions are **defined i
 Generate `created` in the **colon-offset** ISO form (the guard normalizes `+0800`→`+08:00` defensively, but emit it correctly): `python3 -c "import datetime; print(datetime.datetime.now().astimezone().isoformat())"` → e.g. `<ISO-8601 timestamp>`.
 
 - `event` ∈ `distill-stageb` | `governance-stageb` | `query-crystallize` | `lint-repair` | `curator-manual` (the last one is reserved for edits the Curator explicitly directs in-conversation outside the other four paths — never self-granted). **When `curator-manual` is used mid-ingest-run to fix a `pre_existing`-classified page (§9 deadlock exit):** the edit invalidates any Reader/Comparator artifact that read the old version + the Stage B preimage — so after it, the orchestrator MUST re-read the page and re-run Comparator→Distiller→both critics (this consumes a round of the §9.2 cap-2; it is not a free resume). If the re-run hits the **same** `pre_existing` finding (the manual fix did not resolve it), do **not** loop → reject-to-Curator.
-- **Name-split note (R21):** the event strings **retain the `distill-` prefix** (`distill-stageb`) even though the skill and its role agents were renamed `distill → ingest` / `distill-* → ingest-*`. The event is a **frozen §3 contract token** shared with the `vault-write-guard` / `vault-pre-commit` hooks — renaming it would break that contract for no benefit. So an `ingest-*` agent emitting a `distill-stageb` event is **intentional**, not drift (F-A5).
+- **Event-name note:** the event strings use a `distill-` prefix (`distill-stageb`) — a **frozen §3 contract token** shared with the `vault-write-guard` / `vault-pre-commit` hooks — renaming it would break that contract for no benefit. So an `ingest-*` agent emitting a `distill-stageb` event is **intentional**, not drift (F-A5).
 - `targets` must list **every** file the batch will touch: pages, `index.md`, `log.md`, and every inbound link-rewrite holder. A write to a path outside the manifest is blocked — if that happens mid-batch, the manifest was incomplete: add the path and regenerate, don't widen retroactively in place.
 - **Delete the artifact when the batch finishes** (success or rollback). It expires by TTL anyway (a stale artifact is inert), and the Stop/pre-commit hooks flag leftovers; it is gitignored and never committed.
 - **Mid-batch expiry:** if the TTL fires during an active batch, pause, present the remaining targets to the Curator for re-confirmation, regenerate with the **same manifest** and a fresh `created`, then resume. Never silently regenerate — the human gate is the safety boundary, not the artifact.
@@ -148,16 +148,15 @@ Where the proposal lives (one schema, see §8 Persistence):
 - **Fast single-pass (no subagents, no rounds):** may stay in-conversation, reviewed immediately, written back, discarded.
 - **Deletion:** only when the run is **terminal** (all items written / rejected / deferred-context snapshotted to re-distill backlog + `log.md`); a partial/subset Stage B does not delete. The `log.md` audit entry (§2.5) always survives.
 
-> **Automation note (future):** distillation is designed to eventually support a **scheduled / automatic task**. This is *safe under Stage A/B*: a scheduled run does Stage A only (read-only, produces proposals); the human still does Stage B write-back on their own time. ⚠️ This reopens the prior `manual-only` decision — that decision must be formally revisited before any scheduling, and the resolution is "scheduled Stage A is allowed; Stage B stays manual."
+> **Automation note:** scheduling is out of scope for this version. The design is compatible with it — a scheduled run would do Stage A only (read-only, produces proposals), while Stage B write-back stays manual.
 
 ---
 
 ## 7. How each consumer uses this doc
 
-- **`/ingest` (V1):** the orchestrator skill runs roles 1–5, emits the proposal, then does its **own gated Stage B write-back** (per-item approval → write pages/deltas, `index.md`/`log.md`, flip `ingested:`). It does not include a legacy single-pass compile.
+- **`/ingest`:** the orchestrator skill runs roles 1–5, emits the proposal, then does its **own gated Stage B write-back** (per-item approval → write pages/deltas, `index.md`/`log.md`, flip `ingested:`).
 - **The role agents (`ingest-*`):** each references this doc; the Critic enforces §5. They are **shared** between extraction (`/ingest`) and governance (`/lint governance`) — spawned in `mode: extraction` or `mode: governance`.
-- **`/lint governance` (R21 — governance resolution):** consumes the `_governance/` queue per §11 (triage → debate → §11.7 link-network rewrite), spawning the shared `ingest-*` agents in `mode: governance`. Governance resolution moved from `/ingest` to `/lint` in R21 (lint already detected/filed candidates, §13e — it now resolves them too); the engine is unchanged, only the orchestrating skill.
-- **`/wiki-ingest` (V2):** roles 1–5 packaged as a dynamic-workflow script, fanned out across the queue (≤16 concurrent). Produces proposals only; §2 conflict rules apply unchanged.
+- **`/lint governance`:** consumes the `_governance/` queue per §11 (triage → debate → §11.7 link-network rewrite), spawning the shared `ingest-*` agents in `mode: governance`. Governance resolution lives in `/lint` (which already detects/files the candidates, §13e); the engine is unchanged, only the orchestrating skill.
 
 ### Cross-model critique — independent cross-family pass, not delegation
 
@@ -168,7 +167,7 @@ Decision (Q3 → option **b**): the **orchestrator runs two independent critic p
 - **Moderator/reconcile step:** compare the two verdicts. Both pass → proceed. Both reject → send back with merged reasons. **Disagree → surface both to the Curator** (the human is the final judge). Output the reconcile verdict in a compact form (MAD `moderator_prompt` JSON is a usable template: `{preference, supported_side, reason, verdict}`).
 - **Bounded rounds:** the critic→revise loop is capped at **2 rounds** with early stop when a pass is clear, to avoid DoT / infinite rework (MAD `max_round`).
 - **Orchestrator contract (enforced in §9):** the same-family Critic's verdict is *not final* on its own. A Stage A proposal may not advance to Stage B unless it carries **two independent critic verdicts from two different families** + `MODERATOR_RECONCILE`. Missing any → cannot reach the Curator. This prevents the single-family self-confidence pass that DoT warns about. If no valid cross-family pass can run, handling follows the resolved `critic.gate.cross_family_unavailable` — **block**: the proposal stays in Stage A (gate unmet), never advance on a single verdict; `downgrade`: proceed at the reduced tier. **(R26 — tier-conditional: this two-family + moderator contract is the `deep` gate. `medium` advances on its **one same-family** verdict, no moderator; `fast` has no critic gate. When the cross-family pass is genuinely unreachable, an `autonomous` `deep` run instead follows `tiers.autonomous_deep.all_cross_family_unavailable` (auto-downgrade to `medium`) per §12.1/R18 rather than stalling.)**
-- Keep concurrency low (1–3 calls); validate on V1 before V2 batch use.
+- Keep concurrency low (1–3 calls).
 
 ### CLI-analyzer router contract (shared — every CLI-analyzer adapter obeys; full mechanics live in each adapter)
 

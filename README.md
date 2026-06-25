@@ -1,323 +1,382 @@
 # llm-wiki-governance
 
-A multi-agent **knowledge-distillation pipeline** that turns your raw notes, saved
-conversations, and drafts into a **curated, interlinked wiki** — governed by an
-independent **cross-family critic** where different model families adversarially
-review each other before anything is written.
+**Compile** your notes, conversations, and drafts into a curated, interlinked knowledge
+wiki — where every write first passes a **cross-family critic** (a different model family
+adversarially reviewing the work).
 
-> **Status: early access.** De-personalized open-source export of a
-> production-grade knowledge pipeline. Some surfaces (plugin packaging, CI,
-> enforcement hooks) are still being finalized — see [Roadmap](#roadmap).
+This extends Andrej Karpathy's [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)
+concept with the layer he left implicit: **treat distillation as compilation, not
+summarization**, and use governance to hold every page to a quality bar.
 
----
+> Traditional Chinese: [README.zh-TW.md](README.zh-TW.md)
 
-## Starting from Karpathy's LLM Wiki
+![Compile, not summarize](docs/images/en/slide-compile-not-summarize.png)
 
-In April 2026, [Andrej Karpathy published a gist](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)
-that proposed a simple but powerful idea: instead of using RAG to re-derive
-answers every query, let the LLM **maintain a persistent wiki** — incrementally
-building and cross-linking pages as new sources come in.
-
-> *"Obsidian is the IDE; the LLM is the programmer; the wiki is the codebase."*
-> — Karpathy
-
-The gist defined three operations (`ingest`, `query`, `lint`), a flat
-`raw/ → wiki/` folder layout, and a set of page types. Within weeks, **12+
-independent implementations** appeared on GitHub — from nashsu's graph-based
-approach (10k+ stars) to synthadoc's cron-driven automation and link's
-freshness state machine.
-
-**The shared weakness:** almost all of them run a single LLM pass (or a
-two-step chain-of-thought). The model reads your source, writes a wiki page,
-and moves on. There is no adversarial review, no separation between analysis
-and writing, and no formal check that the output is faithful to the source.
-The result often looks competent — but it's a **summary, not a compilation**.
-
-### Compile, not summarize
-
-This is the core thesis of this project, and where it diverges from most
-LLM Wiki implementations:
-
-![Compile, not summarize](docs/images/slide-compile-not-summarize.png)
-
-A summary is lossy compression — it captures the gist but discards structure,
-nuance, and the reasoning chain. Run the same source through a summarizer
-twice, and you get the "average of an average" — what the AI research community
-calls **Degeneration of Thought** (Liang et al., 2023).
-
-A compilation is structured decomposition. Like a real compiler, it:
-
-1. **Parses** the source into typed claims (the Reader anchors every claim to a
-   source line)
-2. **Differentiates** against existing knowledge (the Comparator maps what's
-   same / different / contradictory)
-3. **Routes** material to the correct page type with a precise execution plan
-   (the Distiller)
-4. **Adversarially verifies** the output against the source (the Critic — from
-   a *different model family*)
-
-The output preserves the argument structure of the original. Claims stay
-anchored to their source. Contradictions are surfaced, not averaged away.
+[Main features](#main-features) · [Structure](#llm-wiki--vault-structure) · [Core thesis](#core-thesis-compile-not-summarize) · [How it works](#how-it-works) · [Install](#install) · [Commands](#commands) · [Configuration](#configuration)
 
 ---
 
-## Vault Topology
+## Main features
 
-The knowledge vault has a strict data-isolation topology. Raw inputs flow
-inward; only governed Stage B writes touch the curated wiki.
+- **Compile, not summarize** — compile sources like source code, instead of crushing them into a lossy summary (this project's core thesis)
+- **5-role extraction pipeline** — Question → Reader → Comparator → Distiller → Critic, a forced division of labor
+- **Cross-family adversarial critic** — review by a *different* model family, not the same model grading its own homework
+- **Strict Stage A / B isolation** — analysis is read-only; only a gated Stage B writes into the wiki
+- **Built-in wiki page schema** — we define four page types with their definitions, frontmatter, boundaries, and a completion hard gate (`wiki/instructions.md`) — not just empty folders
+- **Extraction tiers** — fast / medium / deep, a cost ceiling chosen per source's value
+- **Continuous governance** — `/lint` does more than health checks (dead links, orphans, contradictions): it does **governance** — structured debate over merge / split / restructure
 
-![Vault Topology](docs/images/slide-vault-topology.png)
+---
+
+## LLM Wiki & vault structure
+
+Andrej Karpathy proposed the **LLM Wiki** pattern: instead of re-deriving an answer with RAG
+on every query, let the LLM **continuously maintain a wiki** — as new sources arrive, it
+incrementally builds and cross-links pages.
+
+> *"Obsidian is the IDE; the LLM is the programmer; the wiki is the codebase."* — Karpathy
+
+His gist **deliberately stops at the concept level** — he says outright that it is a pattern,
+not an implementation; folder structure, schema, and page format are implementation details
+outside the gist's scope. **This project turns those abstract decisions into a concrete,
+runnable implementation**: the folder structure, page schema, and format below are one
+ready-to-run realization of Karpathy's pattern.
+
+**What Karpathy originally defined:**
+
+- **Three layers**: `raw/` (immutable sources) → wiki (LLM-generated markdown) → schema (a
+  config doc, e.g. `CLAUDE.md` / `AGENTS.md`, that teaches the LLM how to maintain the wiki)
+- **Three operations**: `ingest` (read in a new source) / `query` (answer with citations) / `lint` (health check)
+- **Two navigation files**: `index.md` (table of contents), `log.md` (chronological log)
+- **Loose page types**: summary, entity, concept, comparison, overview, synthesis
+
+**What we add / make concrete (this is the point of the project):**
+
+| What we add | Relationship to Karpathy |
+|---|---|
+| A concrete, runnable folder structure + template vault | Karpathy deliberately leaves structure unspecified; we give one that runs |
+| `dialogs/` and `writings/` as input sources | Karpathy has only `raw/`; we make **AI conversations** and **your own drafts** first-class sources too |
+| The `/tidy` command | Karpathy has none; normalize frontmatter / tags before ingest |
+| **Governance** in `/lint` (`/lint governance`) | Karpathy's lint only health-checks; we add structured debate over merge / split / restructure |
+| **Built-in wiki page schema** + a per-type hard gate | Karpathy's page types are loose suggestions; we converge on 4 types with full definitions / frontmatter / boundary specs (`wiki/instructions.md`), enforced by a hard gate — not empty folders |
+| `context/wiki-purpose.md` scope charter | Per-topic Goal / Key Questions / Scope / Thesis; the pipeline reads it to judge in / out of scope (like nashsu's `purpose.md`) |
+| **The compile engine**: Stage A/B isolation, 5-role pipeline, cross-family critic, tiers | Karpathy has no distillation-quality mechanism; this is the core of the project (see [How it works](#how-it-works)) |
+| `_governance/`, `_proposals/`, `_campaigns/` working areas | Non-wiki content that backs governance and multi-agent runs |
+
+Below is **the knowledge vault structure this project uses** — you can adopt it as-is. **Keep
+the folder names at the defaults below**: the skills and hooks currently operate on these
+names (`.vault-meta.toml` reserves a `vault.folders.*` field, but full rename support is not
+finished yet — do not rename folders for now).
+
+![Vault topology](docs/images/en/slide-vault-topology.png)
 
 ```
 your-vault/
-├── context/            # Identity — about you, your projects, conventions
-│   └── about-me.md
-├── raw/                # External captures — articles, transcripts, clips
-│   └── example-note.md     (IMMUTABLE — pipeline reads, never edits content)
-├── dialogs/            # Saved AI conversations — discussions worth keeping
-├── writings/           # Your own writing — flash thoughts, drafts, specs
-├── wiki/               # AI-curated knowledge (the compiled output)
-│   ├── sources/        #   "What did this source say" (1:1 with a raw/ item)
-│   ├── concepts/       #   "What does this idea mean" (reusable frameworks)
-│   ├── entities/       #   "What is this thing" (people, tools, orgs)
-│   ├── syntheses/      #   "What do I conclude" (cross-source arguments)
-│   ├── index.md        #   Content map — AI's first read on any query
-│   ├── log.md          #   Mechanical audit trail
-│   └── tags.md         #   Controlled tag vocabulary
-├── _governance/        # Governance candidate queue (not wiki content)
-├── .vault-meta.toml    # Per-vault configuration (one file, tool-neutral)
-└── CLAUDE.md           # Root entry point for AI sessions
+├── context/            Identity layer (added; always loaded, pipeline never writes it)
+│   ├── about-me.md         Who you are (role, goals, style)
+│   ├── conventions.md      Writing & structure conventions (language, naming, frontmatter)
+│   ├── wiki-purpose.md     Per-topic scope charter (Goal / Scope / Thesis)
+│   └── instructions.md     Local map for context/
+├── raw/                External captures — articles, transcripts, clippings (from Karpathy; immutable)
+│   ├── example-source-note.md       Example: not yet ingested
+│   ├── example-already-ingested.md  Example: already ingested
+│   └── instructions.md              Local map for raw/ (immutable; ingested flow)
+├── dialogs/            AI conversation archive (added — conversations are first-class sources)
+│   └── instructions.md     Local map for dialogs/
+├── writings/           Your own writing, drafts, specs (added — your output is a source too)
+│   ├── fleeting/  specs/  articles/   three kinds of output
+│   └── instructions.md     Local map for writings/
+├── wiki/               AI-curated knowledge (from Karpathy; only Stage B writes here)
+│   ├── sources/            "What this source said"
+│   ├── concepts/           "What this concept means"
+│   ├── entities/           "What this thing is" (person, tool, org)
+│   ├── syntheses/          "What I conclude across sources"
+│   ├── index.md            Content map (from Karpathy)
+│   ├── log.md              Chronological audit trail (from Karpathy)
+│   ├── tags.md             Controlled tag vocabulary
+│   └── instructions.md     Write-back language & page-type rules (part of the schema)
+├── _governance/        Governance candidate queue (added — pages pending merge / split / restructure)
+├── _proposals/         (added | runtime-generated) per-run proposals + STATUS, deleted at run end
+├── _campaigns/         (added | runtime-generated) a batch campaign's binding verdicts + wave plan
+├── .vault-meta.toml    Per-vault config (the schema; shared by Claude / Codex)
+├── CLAUDE.md           Claude's root entry point (the schema config doc)
+├── AGENTS.md           Codex's root entry point (the AGENTS.md counterpart of CLAUDE.md)
+└── ONBOARDING.md       Setup guide (copy the template, then walk through it)
 ```
 
-| Folder | Role | Who writes | Isolation rule |
-|---|---|---|---|
-| `raw/` | External captures (articles, transcripts, clips) | You (via web clipper, manual) | **Immutable** — pipeline only flips the `ingested:` flag |
-| `dialogs/` | Saved AI conversations | You / AI (with permission) | Read by `/ingest` as source material |
-| `writings/` | Your own writing, drafts, specs | You | Read by `/ingest` as source material |
-| `wiki/` | Curated knowledge graph | **Stage B only** (gated writes) | AI-owned; governed by page-type rules |
-| `context/` | Identity layer (about you, conventions) | You | Always loaded, never pipeline-written |
-| `_governance/` | Candidates for merge / split / restructure | `/lint` or Comparator files them | Consumed by `/lint governance` |
+The four `wiki/` sub-folders — sources / concepts / entities / syntheses — **borrow the type
+names** from Karpathy's loosely-listed vocabulary; but **the concrete definition of each type
+(what it is, what it must contain, what it must not become) is ours** — written out in full in
+the shipped `wiki/instructions.md` (that spec is our own vault instructions, de-personalized
+and open-sourced — itself one of the project's differentiators). Each type answers one
+question and carries one completion hard gate:
 
-### The Four Page Types (Epistemic Matrix)
+- **sources/** — "who, when, said what" (a distillation of one raw source; must have anchored claims and an evidence grade)
+- **concepts/** — "what this abstract idea is" (a framework / principle; must define its scope boundary)
+- **entities/** — "what this concrete thing is" (person / org / tool; no source-less opinions)
+- **syntheses/** — "what I conclude across sources" (must cite 2+ sources)
 
-Not all knowledge is the same kind. The wiki enforces four distinct page types,
-each with its own hard gates:
+The hard gate blocks "category errors" at the structural level: a source page may not carry a
+source-less conclusion; a concept page may not claim to be one specific person's opinion.
 
-![Epistemic Matrix](docs/images/slide-epistemic-matrix.png)
+The schema layer is carried by three files: the root entry point `CLAUDE.md` / `AGENTS.md`
+(teaches the LLM how to maintain the wiki), the page spec `wiki/instructions.md` (the four-type
+definitions above), and the scope charter **`context/wiki-purpose.md`** — each topic's Goal /
+Key Questions / Scope in·out / Thesis, which the pipeline reads on every run to judge whether
+material is in scope (the counterpart of nashsu's `purpose.md`, but curator-only — the pipeline
+never writes it).
 
-| Type | Answers | One page = | Hard gate |
-|---|---|---|---|
-| **sources/** | "Who said what, when" | One raw source's distillation | Must have anchored claims with evidence class |
-| **concepts/** | "What does this abstract idea mean" | One concept, framework, or principle | Must define scope boundary; requires TL;DR |
-| **entities/** | "What is this specific thing" | One person / org / tool / product | Must have atomic facts; no opinion without source |
-| **syntheses/** | "What do I conclude across sources" | One cross-source argument or decision | Must cite 2+ sources; state decision rationale |
-
-This isn't arbitrary taxonomy — it's an **epistemic boundary**. A source page
-can never carry unsourced conclusions. A concept page can never claim to be
-a specific person's opinion. The type system prevents category errors at the
-structural level.
+In one line: Karpathy gave the conceptual skeleton `raw → wiki → schema` plus
+`ingest` / `query` / `lint`; this project **makes it a runnable structure** and adds the two
+layers Karpathy doesn't have — **compile-grade distillation** and **continuous governance**.
 
 ---
 
-## The Iron Rule: Stage A / Stage B Isolation
+## Core thesis: Compile, not summarize
 
-This is the non-negotiable design invariant:
+A summary is **lossy compression** — it captures the gist but drops structure, detail, and the
+chain of reasoning. Run the same source through a summarizer twice and you get "the average of
+an average" — what the AI research community calls **Degeneration of Thought** (Liang et al.,
+2023). Most LLM-wiki implementations work exactly this way: a single LLM pass, no adversarial
+review, no fidelity check — output that **looks** competent, but is a **summary, not a
+compilation**.
 
-![Stage A / Stage B](docs/images/slide-stage-ab-isolation.png)
+Compilation is different — it is structured decomposition, in four moves:
 
-**Stage A (analysis) is read-only. Only the gated Stage B writes.**
+- **Parse** — break the source into typed claims, each anchored back to the original text
+- **Differentiate** — compare against existing knowledge; mark same / different / contradictory
+- **Route** — direct material to the correct page type, with a precise execution plan
+- **Verify** — adversarially review the output against the source using a **different model family**
 
-Five AI agents analyze your source, produce proposals under `_proposals/`, and
-debate quality — but none of them can touch your wiki. Writes happen only after:
-
-- **Supervised mode:** a human reviews and approves each item, or
-- **Autonomous mode:** the tier's critic gate passes (cross-family for deep),
-  contested items are auto-deferred, and git revert is the backstop.
-
-The write-auth mechanism (`lib/write_auth.py`) generates a cryptographic
-manifest at Stage B entry and validates it before each file write. No analysis
-process can directly contaminate the curated knowledge base.
-
----
-
-## The Extraction Engine: 5-Role Multi-Agent Pipeline
-
-Instead of one prompt that reads and writes, the pipeline decomposes extraction
-into five specialized roles with strict handoff contracts:
-
-![Extraction Pipeline](docs/images/slide-extraction-pipeline.png)
-
-| Role | What it does | Why it's separate |
-|---|---|---|
-| **Question** | Decomposes what the resulting page must answer (5W1H + Socratic questions + sufficiency verdict) | Frames the extraction *before* reading — prevents confirmation bias |
-| **Reader** | Produces an anchored claim inventory with typed evidence (direct / inferred / author-opinion), each claim tagged with an R-ID back to the source | Forensic reading, not summarization — every claim traceable |
-| **Comparator** | Maps new material against existing wiki pages: same / different / additional / contradiction / boundary | Finds what *changes a decision*, not just what's new |
-| **Distiller** | Routes material (new page / update / merge / split / ignore) and drafts the output with a precise execution plan | Routing precision — won't create a page when an update suffices |
-| **Critic** | Adversarially reviews the draft against 15 reject conditions, assuming the page should NOT pass | Assumes failure — tries to break the output before it's written |
-
-> **"Reject one-shot generation. Force decomposition through division of labor —
-> anchoring, differentiation, and adversarial verification."**
+These four steps are executed by the 5-role pipeline below (Reader = parse, Comparator =
+differentiate, Distiller = route, Critic = verify; Question is the up-front anchoring). The
+output preserves the source's argument structure, claims stay traceable, and contradictions are
+**surfaced rather than averaged away**.
 
 ---
 
-## The Cross-Family Critic (the headline)
+## How it works
 
-Most "AI reviews its own work" setups ask one model to critique itself. This
-pipeline runs the critique on a **different model family** — the independence
-comes from the family difference, not from re-prompting the same weights.
+### Page schema & hard gates (defined by us)
 
-![Cross-Family Critic](docs/images/slide-cross-family-critic.png)
+![The epistemic boundaries of the four page types](docs/images/en/slide-epistemic-matrix.png)
 
-The deep tier's adversarial review works like this:
+The repo ships a complete page spec (`wiki/instructions.md`): for each of the four types, the
+**required content**, **frontmatter schema**, **page boundary** ("must not become") and
+**completion criteria**. Those criteria are hard gates: a `depth: deep` page missing any
+required item makes `lint` report FAIL and the pipeline's Critic refuse the write-back —
+completion is judged and reported by Critic / Lint against this spec, with a mechanical layer
+separately verifying the authorization artifact and frontmatter. A mechanical detector
+(`lib/codename_detector.py`) additionally blocks pipeline process vocabulary (`G-*`, `Wave N`,
+etc.) from being written into wiki bodies, so pages hold knowledge only, not process language.
+This turns Karpathy's loose page types into an **epistemic boundary enforced before the write**.
 
-1. **The Drafter** (same-family Critic) reviews first — catches structural
-   and rule-compliance issues
-2. **The Cross-Family Critic** (a different model family: `codex` / `gemini` /
-   `claude` analyzers) independently reviews the same output — catches
-   blind-spot issues the same family misses
-3. **The Moderator** reconciles both verdicts — but with a hard rule:
-   **never average away a critical finding**. If the critics disagree on a
-   blocking issue, the stricter verdict wins.
+### Stage A / Stage B isolation
 
-This prevents **Degeneration of Thought** — the phenomenon where a model
-reviewing its own output converges toward plausible-sounding but unfaithful
-text. In practice, cross-family critics consistently catch issues that
-same-family review misses (over-claims, misattributions, subtle boundary
-violations).
+![Stage A / Stage B](docs/images/en/slide-stage-ab-isolation.png)
 
-When a cross-family critic isn't available, behavior is configurable:
+The design invariant: **Stage A (analysis) is read-only; only a gated Stage B writes.** In the
+deep tier, five agents produce proposals under `_proposals/` and debate quality among themselves
+(fast stays in-conversation; governance debate lives in `_governance/`) — the analysis stage
+never touches the wiki. A write happens only after one of two things: **supervised** (a human
+approves each item) or **autonomous** (the tier's critic gate passes; contested items auto-defer).
 
-| `critic.gate.cross_family_unavailable` | Behavior |
+This isolation is held by several layers whose **strength depends on the runtime**:
+`lib/write_auth.py` generates a **short-lived JSON authorization manifest** on entering Stage B
+(it records the authorized target files + a TTL, default 30 min) and verifies the target is on
+the authorized list before any write; the paired hooks hard-block unauthorized writes on a
+runtime that supports it (Claude PreToolUse), while other runtimes (Codex `apply_patch`) use
+post-write revert as a backstop. git is the last line of defense.
+
+### The 5-role extraction pipeline
+
+![5-role extraction pipeline](docs/images/en/slide-extraction-pipeline.png)
+
+Instead of one prompt that reads and writes at once, extraction is split into five roles, each
+with a single job and a strict handoff contract — they are the executors of the four compile
+steps above:
+
+| Role | What it does |
 |---|---|
-| `downgrade` (default) | Falls back to a lighter tier (deep → medium) |
-| `block` | Strict — refuses to write without cross-family review |
+| **Question** | Decompose "what must this page ultimately answer" (5W1H + Socratic + sufficiency check) — anchor before reading |
+| **Reader** (parse) | Produce an anchored claim list, each tagged with evidence type and pointing back to the source |
+| **Comparator** (differentiate) | Compare against the existing wiki: same / different / additional / contradiction / boundary |
+| **Distiller** (route) | Route material (new page / update / merge / split / ignore) and draft, with an execution plan |
+| **Critic** (verify) | Adversarially review against 15 reject conditions, defaulting to "this page should not pass" |
 
----
+### Cross-family adversarial review
 
-## Extraction Tiers
+![Cross-family critic](docs/images/en/slide-cross-family-critic.png)
 
-Pick how deep to distill — a cost ceiling you confirm at the start of every
-run:
+Most "AI reviews its own work" is the same model criticizing itself. This pipeline hands review
+to a **different model family** — independence comes from the family difference, not from
+re-prompting the same weights. In the deep tier: the drafting side (a same-family Critic) reviews
+first → a cross-family Critic (`codex` / `gemini` / `claude` analyzer) independently reviews the
+same output → a moderator reconciles the two verdicts, with one iron rule: **never average away
+a fatal finding** (the stricter side wins). When no cross-family critic is available, behavior is
+configurable (`downgrade` default / `block` for strict); autonomous deep additionally has
+`tiers.autonomous_deep.all_cross_family_unavailable` (downgrade to medium when all three families
+are unavailable).
 
-![Extraction Tiers](docs/images/slide-extraction-tiers.png)
+### Extraction tiers
 
-| Tier | Pipeline | Critic | Use when |
+![Extraction tiers](docs/images/en/slide-extraction-tiers.png)
+
+You choose the distillation depth (a cost ceiling), defaulting to `deep`:
+
+| Tier | Pipeline | Critic | When to use |
 |---|---|---|---|
-| **fast** | Single-pass | None | Simple notes, low-stakes captures |
-| **medium** | Full 5-role | One same-family critic | Standard articles, moderate complexity |
-| **deep** | Full 5-role | Cross-family critic + moderator | High-value sources, must be faithful |
+| **fast** | single pass | none | simple notes, low-risk clippings |
+| **medium** | full 5 roles | one same-family critic | ordinary articles, medium complexity |
+| **deep** | full 5 roles | cross-family critic + moderator | high-value sources, fidelity required |
 
-**The ratchet:** tiers only upgrade, never downgrade. A `depth: shallow` page
-is a re-distill candidate; a `depth: deep` page has passed the full
-adversarial gate. The `depth` field in frontmatter encodes both the distillation
-level and the gate strength that validated it.
+**One-way ratchet**: a tier can only go up, never down. The frontmatter `depth` field encodes
+both the distillation depth and "the strength of the gate that verified it" — `depth: shallow`
+is a re-distill candidate; `depth: deep` has passed the full adversarial gate.
 
----
+### Continuous governance
 
-## Continuous Governance (`/lint`)
+![Continuous governance](docs/images/en/slide-continuous-governance.png)
 
-The pipeline doesn't stop after ingest. `/lint` continuously health-checks
-the wiki and surfaces structural problems:
-
-![Continuous Governance](docs/images/slide-continuous-governance.png)
-
-- **Dead links** — wikilinks pointing to pages that no longer exist
-- **Orphan pages** — wiki pages with no inbound links
-- **Stale raw items** — `raw/` notes pending compilation for >14 days
-- **Contradictions** — conflicting claims across pages
-- **Governance candidates** — pages that should be merged, split, or
-  restructured, filed into `_governance/` for structured debate
-
-`/lint governance` consumes the governance queue: triage → structured debate
-(using the same 5-role pipeline) → link-network rewrite. Detect and resolve
-in one skill.
-
----
-
-## Project Structure
-
-```
-llm-wiki-governance/
-├── pipeline/               # Methodology specs
-│   ├── distillation-pipeline.md    # Core pipeline spec
-│   ├── stage-boundary.md           # Stage A/B isolation rules
-│   ├── tiers.md                    # fast / medium / deep definitions
-│   ├── reject-conditions.md        # 15 reject conditions for the Critic
-│   ├── handoff-contract.md         # Inter-role data contracts
-│   ├── mode-governance.md          # Governance debate protocol
-│   ├── orchestrator.md             # Orchestration flow
-│   └── decisions-log.md            # Design decisions + rationale
-├── agents/                 # Role agent definitions
-│   ├── claude/             #   Claude Code format (.md)
-│   └── codex/              #   OpenAI Codex format (.toml)
-├── skills/                 # User-facing commands
-│   ├── ingest/             #   /ingest — the extraction pipeline
-│   ├── lint/               #   /lint — health checks + governance
-│   ├── query/              #   /query — answer from the wiki
-│   └── tidy/               #   /tidy — frontmatter normalization
-├── lib/                    # Shared Python modules
-│   ├── vault_meta.py       #   Config loader (.vault-meta.toml)
-│   ├── write_auth.py       #   Write authorization manifest
-│   └── codename_detector.py
-├── hooks/                  # Git/runtime hooks for write safety
-├── scripts/                # CI + audit scripts
-├── templates/vault/        # Starter vault skeleton
-├── docs/                   # Additional documentation
-└── tests/
-```
+The pipeline does not end at ingest. `/lint` continuously health-checks the wiki and surfaces
+structural problems: dead links, orphan pages, notes sitting in `raw/` un-distilled for over 14
+days, cross-page contradictions, and candidates that should be merged / split / restructured
+(filed into `_governance/`). `/lint governance` works the governance queue: triage → structured
+debate (using the same 5-role pipeline) → link-network rewrite. Detection and resolution close
+the loop inside one skill — the governance layer Karpathy's lint does not have.
 
 ---
 
 ## Install
 
-> Requires Python 3.11+ (the config loader uses stdlib `tomllib`).
+> Requires Python 3.11+ (the config loader uses the stdlib `tomllib`).
 
-1. **Install as a Claude Code plugin** (`/plugin`), or clone and point your
-   runtime at `skills/` and `agents/`.
-2. **Copy the vault template**: `templates/vault/` → your vault root.
-3. **Copy and edit config**: `.vault-meta.example.toml` → `.vault-meta.toml`
-   in your vault root. See [Configuration](#configuration).
-4. **Try it**: run `/ingest` from your vault root on a note in `raw/`.
+**First build the vault structure, then install the pipeline** (the write-gate hooks are optional).
+The plugin ships skills / agents only and **does not include the wiki structure** — that comes from
+`templates/vault/`.
 
-See `templates/vault/ONBOARDING.md` for the full setup guide.
+### Step 1: Build your vault structure
+
+1. Copy the `templates/vault/` skeleton to wherever you want your knowledge base (an Obsidian vault, a plain folder, or a git repo all work).
+2. Copy the config: `.vault-meta.example.toml` → `.vault-meta.toml`, and edit `user.display_name`,
+   `language.writeback_label`, `vault.marker`.
+3. **Align the marker**: the first heading of your vault-root `CLAUDE.md` (or `AGENTS.md`) must
+   equal the `vault.marker` in your config (the skill preflight checks this and aborts on mismatch).
+4. Define your topic vocabulary in the Active topics of `wiki/instructions.md`.
+
+> Already have a Karpathy-style vault? Just add the config file, the `dialogs / writings / _governance`
+> folders, and the marker — no need to rebuild.
+
+### Step 2: Install the pipeline
+
+This project is tool-neutral: it ships role agents in both Claude (`agents/claude/*.md`) and Codex
+(`agents/codex/*.toml`) formats. Pick the path that fits your runtime.
+
+**Claude Code — install from the marketplace (recommended)**
+
+Paste these two lines into Claude Code:
+
+```
+/plugin marketplace add <owner>/llm-wiki-governance
+/plugin install llm-wiki-governance@llm-wiki-governance
+```
+
+The first line **registers** this repo as a plugin marketplace (reading `.claude-plugin/marketplace.json`);
+the second actually **installs** it. After installing, the skills (`ingest` / `query` / `lint` / `tidy`)
+and the 8 role agents load automatically. Replace `<owner>` with this repo's GitHub path (`owner/repo`).
+
+> Installed as a plugin, the commands carry the plugin namespace, e.g. **`/llm-wiki-governance:ingest`**.
+
+**Claude Code — local mount (testing / not publishing)**
+
+Clone and mount directly:
+
+```
+claude --plugin-dir /path/to/llm-wiki-governance
+```
+
+Or copy `skills/*` into `~/.claude/skills/` and `agents/claude/*` into `~/.claude/agents/` — with
+this install the commands are **bare**: `/ingest`, `/query`… (no namespace).
+
+**Codex and other runtimes**
+
+Clone the repo and point your runtime at `skills/` and `agents/codex/` (Codex has no `/plugin`
+marketplace like Claude's; mount by directory instead).
+
+### Step 3: Install the write-gate hooks (recommended)
+
+Run `hooks/install.sh <your-vault-path>`: it installs the git **pre-commit** hook into your vault
+and **prints** the PreToolUse / PostToolUse / SessionStart / Stop config for you to paste into your
+runtime config (Claude `settings.json` / Codex `config.toml`). **Without hooks, Stage A/B isolation
+and write authorization stay at the agent-convention level only**; with hooks you get mechanical
+enforcement (Claude hard-blocks unauthorized writes; Codex post-write revert + a pre-commit
+backstop). See `hooks/README.md` for details.
+
+### Step 4: Try it
+
+From the vault root, run `/ingest` on the example note in `raw/`, then `/query` it something. See
+`templates/vault/ONBOARDING.md` for the full setup walkthrough.
+
+---
+
+## Commands
+
+Typical flow: drop material into `raw/` → `/ingest` to compile it into a wiki page → `/query` to
+ask → `/lint` periodically to health-check. Run everything from the **vault root**.
+
+| You type | What the pipeline does |
+|---|---|
+| `/ingest` | Compile one `raw/` / `dialogs/` / `writings/` source into a wiki page (default deep: 5 roles + cross-family critic) |
+| `/ingest fast` | Single shallow pass, for simple, low-risk notes |
+| `/query <question>` | Answer from the wiki with citations; to save a new page it first gives a triage suggestion and, **with your approval**, writes via `query-crystallize` |
+| `/lint` | Health-check the wiki: dead links, orphans, contradictions, stale raw, missing concepts |
+| `/lint governance` | Work the governance queue: triage → structured debate → link-network rewrite |
+| `/tidy` | Tidy notes before ingest: normalize frontmatter, tag vocabulary, and body format (taxonomy changes are proposal-based and append to `log.md`) |
+
+> Distillation depth (fast / medium / deep) and single / batch / campaign scope are chosen at
+> `/ingest` kickoff, not as separate commands. Installed as a plugin, prefix commands with the
+> namespace (`/llm-wiki-governance:ingest`).
+
+---
 
 ## Configuration
 
-All per-deployment values live in one tool-neutral **`.vault-meta.toml`** (Claude
-and Codex read the same file via `lib/vault_meta.py`; no adapter needed). Copy
-the `.example` and edit:
+Every per-deployment value lives in one tool-neutral **`.vault-meta.toml`** (Claude and Codex read
+the same file via `lib/vault_meta.py`; no adapter needed). Copy the `.example` and edit:
 
-| Key | What |
+| Key | Purpose |
 |---|---|
 | `user.display_name` | Your name (metadata) |
 | `language.writeback_label` | The language pages / reports are written in |
 | `vault.marker` | The heading your root `CLAUDE.md` / `AGENTS.md` carries |
-| `vault.folders.*` | Your vault's folder names |
+| `vault.folders.*` | Vault folder names (**reserved field**; currently fixed to the defaults — do not rename) |
+| `tiers.default` | `fast` \| `medium` \| `deep` — the default distillation depth |
+| `review_mode.default` | `supervised` (human approves each item) \| `autonomous` (critic-gated) |
 | `critic.gate.cross_family_unavailable` | `downgrade` (default) or `block` |
-| `tiers.default` | `fast` \| `medium` \| `deep` — the pre-filled suggestion at kickoff (every run still asks) |
+| `critic.gate.cross_families` | The model families used for the cross-check (e.g. `["codex", "gemini"]`) |
+| `tiers.autonomous_deep.all_cross_family_unavailable` | What to do in autonomous deep when all three critic families are unavailable (e.g. `downgrade_to_medium`) |
 
-## What's Not Included
+**Critic posture**: most people won't have all three analyzer CLIs installed, so the default is
+`downgrade` (drop one tier when a cross-family critic is missing). To require a cross-family pass
+before any write, set `block`.
 
-This export is the **pipeline subset** only:
+**Canonical mode (optional)**: place an empty `.llm-wiki-managed` file next to `.vault-meta.toml`
+and a missing / invalid config will **fail loud** instead of silently applying defaults.
 
-- **Personal taxonomies** — your topic vocabulary is yours to define
-  (see `wiki/instructions.md`)
-- **Deployment integrations** — external integration bridges, runtime-specific
-  hooks wiring, and scheduling are excluded (the pipeline is
-  tool-neutral by design)
-- **Governance history** — decision rationale is included; iteration-specific
-  provenance notes are generalized
+---
 
-## Roadmap
+## What's not included
 
-- [x] Template vault skeleton + onboarding
-- [x] CI — de-personalization guard + lib self-test + config / manifest parse
-- [ ] Pluggable critic-adapter documentation
-- [ ] Claude / Codex parity checker
-- [ ] Enforcement hooks setup guide (write-guard / pre-commit)
-- [ ] Full clean-machine end-to-end test
-- [ ] Detailed per-role agent documentation
+- **It does not rebuild the basic LLM Wiki skeleton.** "raw → wiki, ingest / query / lint" is
+  Karpathy's pattern and the community already has many implementations; this project does not
+  redo that layer — it only ships a minimal, runnable template vault (`templates/vault/`) for you
+  to plug into.
+- **It does not include your personal topic taxonomy** (topic vocabulary) or any specific
+  deployment-environment integration — those are yours to define.
+
+---
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). You're free to use, modify, and distribute (including commercially);
+the only condition is preserving the copyright notice, and the author carries no warranty liability.

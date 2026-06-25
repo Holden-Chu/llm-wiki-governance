@@ -29,10 +29,12 @@ Each represents a distinct epistemic mode:
 
 | Folder | Answers | One page = | Created when |
 |---|---|---|---|
-| `sources/` | "Who said what when" | One `raw/` file's distillation | Compiled from a `raw/` item (`/ingest fast` or deep) |
+| `sources/` | "Who said what when" | One `raw/` capture's distillation | Compiled from a `raw/` item (`/ingest`, any tier) |
 | `concepts/` | "What does this abstract idea mean" | One concept / framework / term | A concept appears in 2+ sources, OR the user explicitly creates it |
 | `entities/` | "What is this specific thing" | One person / company / product / place | An entity is referenced and worth tracking |
 | `syntheses/` | "What do I conclude" | One cross-source argument / comparison / decision | A query yields a stable conclusion worth preserving (user confirms) |
+
+> **Provenance:** `sources/` pages are distilled from `raw/` captures (the `raw:` back-pointer). A `dialogs/` or `writings/` note is ingested into the *other* types — `concepts/` / `entities/` / `syntheses/` (e.g. a resolved dialog promotes to `syntheses/`) — so a source page's `raw:` back-pointer always resolves.
 
 ## Special files at this level
 
@@ -122,7 +124,7 @@ topic: ...
 tags: [...]
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-sources: [[[wiki/sources/...]]]   # required; if no source, mark `(folk-knowledge)` in body
+sources: ["[[wiki/sources/...]]"]   # required; if no source, mark `(folk-knowledge)` in body
 aliases: []                        # alternative terms (incl. old names / synonyms)
 confidence: high | medium | low    # recommended-required
 evidence_class: primary | secondary-summary | mixed   # optional; also valid on sources/
@@ -141,7 +143,7 @@ tags: [...]
 category: person | brand | place | product | event
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-sources: [[[wiki/sources/...]]]
+sources: ["[[wiki/sources/...]]"]
 confidence: high | medium | low   # optional
 depth: shallow | medium | deep             # shallow = prose intro (fast tier); deep = atomic-facts + relationships
 last_reviewed: YYYY-MM-DD          # optional (entities go stale fastest — encouraged)
@@ -157,7 +159,7 @@ topic: ...
 tags: [...]
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-sources: [[[wiki/sources/...]], [[wiki/concepts/...]]]   # required, multi-source
+sources: ["[[wiki/sources/...]]", "[[wiki/concepts/...]]"]   # required, multi-source
 status: ongoing | resolved   # synthesis-specific lifecycle (not shared governance)
 confidence: high | medium | low
 depth: shallow | medium | deep        # shallow = query-crystallized; deep = distilled
@@ -186,7 +188,7 @@ Use page type to preserve epistemic distance:
 
 When unsure:
 - "what is this term and how does it work?" → `concepts/`.
-- "what did this article / dialog / note say?" → `sources/`.
+- "what did a captured source (article / transcript / clipping) say?" → `sources/`.
 - "who / what is this named thing?" → `entities/`.
 - "what do I conclude after comparing sources or concepts?" → `syntheses/`.
 

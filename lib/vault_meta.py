@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """vault_meta.py — load <vault>/.vault-meta config (single source of truth for the
-per-deployment values the engine used to hard-code).
+per-deployment values, loaded from the vault config).
 
 One loader, many mounts (so each skill/script doesn't re-read the file its own way):
   - SKILL preflight (ingest / lint / query / tidy)   — user / language / marker / folders
@@ -23,7 +23,6 @@ Pure stdlib (tomllib, Python 3.11+); no network; reads only — never writes.
 
 CLI:
   vault_meta.py [--vault DIR]     # print resolved config + source + mode (observability)
-  vault_meta.py --self-test       # delegates to test_vault_meta.py
 """
 import copy
 import os
@@ -227,9 +226,6 @@ def load(vault="."):
 
 
 def _main(argv):
-    if "--self-test" in argv:
-        here = os.path.dirname(os.path.abspath(__file__))
-        os.execv(sys.executable, [sys.executable, os.path.join(here, "test_vault_meta.py")])
     vault = "."
     if "--vault" in argv:
         vault = argv[argv.index("--vault") + 1]

@@ -1,4 +1,4 @@
-# Governance sub-mode — extracted from distillation-pipeline.md (WS3 split)
+# Governance sub-mode
 
 > Section number §11 preserved as stable anchor; cross-references (§N.M) unchanged — locate files via the Section Map in distillation-pipeline.md.
 
@@ -6,7 +6,7 @@
 
 Extraction mode (§1–§9) compiles **new material** into the wiki. Governance mode resolves **page-evolution problems between existing wiki pages**: duplicates, drifted titles, superseded pages, canonical conflicts, unexecuted or violated verdicts, and existence-qualification of new pages. Same Stage A/B iron rule (§2). The two-family critic gate (§7, §9.5) applies to the **deep tier** (medium uses one same-family verdict); the fast tier's gate is the Curator's explicit per-candidate route approval instead (§11.4). Different input, routes, and write-back surface.
 
-**v0 scope:** routes limited to what real cases require. `split` / `refactor-to-hub` are deliberately excluded until a real case calibrates them (expected later).
+**v0 scope:** routes limited to what real cases require. `split` / `refactor-to-hub` are not implemented in this version.
 
 ### 11.1 The `_governance/` candidate queue (schema owner: this section)
 
@@ -56,11 +56,11 @@ When a cluster campaign has **human-approved ontology verdicts** (e.g. a page ap
 
 ### 11.4 Triage (AI proposes, Curator batch-confirms)
 
-For every `open` candidate, the triaging agent (usually lint at report time, or the governance orchestrator) produces a routing-suggestion table: per candidate `fast | medium | deep | dismiss` + a one-line reason + a suggested route, with **related candidates bundled** (one page's merge + rename judged together). The Curator confirms in batch. **(Tier vocabulary is unified with extraction — §12: `fast` = no critic, `medium` = same-family critic, `deep` = cross-family + moderator. The pre-unification governance names map `speedy → fast`, `debate → deep`.)**
+For every `open` candidate, the triaging agent (usually lint at report time, or the governance orchestrator) produces a routing-suggestion table: per candidate `fast | medium | deep | dismiss` + a one-line reason + a suggested route, with **related candidates bundled** (one page's merge + rename judged together). The Curator confirms in batch. **(Tier vocabulary is unified with extraction — §12: `fast` = no critic, `medium` = same-family critic, `deep` = cross-family + moderator.)**
 
-- **fast** (was `speedy`) — admission is a **route whitelist, not a vibe of "uncontroversial"** (§12.3): only `keep` / `defer` / `dismiss` / `delete` with zero real inbound links / pure-title `rename` with inbound ≤2. **Any content-moving route (`merge`, `source-only`, `split`) is never fast** — it floors at `deep` (§12.3 / R19 B3). No critic; the gate is the Curator's explicit per-candidate route approval — **autonomous mode replaces that approval with the whitelist itself + the close-out report** (F-A2). Then the **full Stage B contract** (§11.7). Fast outcomes are voidable per §12.1.
+- **fast** — admission is a **route whitelist, not a vibe of "uncontroversial"** (§12.3): only `keep` / `defer` / `dismiss` / `delete` with zero real inbound links / pure-title `rename` with inbound ≤2. **Any content-moving route (`merge`, `source-only`, `split`) is never fast** — it floors at `deep` (§12.3 / R19 B3). No critic; the gate is the Curator's explicit per-candidate route approval — **autonomous mode replaces that approval with the whitelist itself + the close-out report** (F-A2). Then the **full Stage B contract** (§11.7). Fast outcomes are voidable per §12.1.
 - **medium** — the §11.6 multi-agent debate with a **same-family critic only** (no cross-family, no moderator); then per-item Stage B approval. For when the Curator wants review short of cross-family; never below a route's mandatory floor (content-moving still → deep).
-- **deep** (was `debate`) — structurally contested / content-moving. Runs §11.6 with the full **two-family critic + moderator** gate, then per-item Stage B approval.
+- **deep** — structurally contested / content-moving. Runs §11.6 with the full **two-family critic + moderator** gate, then per-item Stage B approval.
 - **dismiss** — candidate doesn't hold or belongs elsewhere (e.g. a structural framing that on inspection is a single-page issue → re-file as `kind: redistill`). Mark `status: dismissed`; file may be deleted after a log.md note.
 
 ### 11.5 Routes — v0 vocabulary and exact semantics

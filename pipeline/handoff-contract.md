@@ -1,4 +1,4 @@
-# Handoff contract (stable IDs + fields) — extracted from distillation-pipeline.md (WS3 split)
+# Handoff contract (stable IDs + fields)
 
 > Section number §8 preserved as stable anchor; cross-references (§N.M) unchanged — locate files via the Section Map in distillation-pipeline.md.
 
@@ -6,11 +6,11 @@
 
 Every role reads/writes a **named artifact** with stable IDs and exact field names, so nothing is lost between roles and the Critic/orchestrator can verify.
 
-**Persistence (multi-agent runs MUST persist; was "may"):** any multi-agent run (deep extraction, governance debate) writes each role's artifact as a **file** under one run directory `_proposals/<run-id>/` (`run-id = <YYYY-MM-DD>-<slug>`), alongside a `STATUS.md` index and the assembled `proposal.md` (§6). Downstream roles and round-2 re-runs receive **file paths, not pasted content** (this is what replaces a runtime's missing "recall the same agent" primitive — a fresh agent reading its own prior artifact ≡ memory recovery). Only the **fast single-pass** tier (no subagents, no rounds) may stay in-conversation. **Governance-mode exception (§11.6):** debate role artifacts are persisted **into the `_governance/G-*.md` candidate file** (its `## Debate artifacts`), the cross-session source of truth; a governance run's `_proposals/<run-id>/` is at most a working mirror, never the authority.
+**Persistence (multi-agent runs MUST persist):** any multi-agent run (deep extraction, governance debate) writes each role's artifact as a **file** under one run directory `_proposals/<run-id>/` (`run-id = <YYYY-MM-DD>-<slug>`), alongside a `STATUS.md` index and the assembled `proposal.md` (§6). Downstream roles and round-2 re-runs receive **file paths, not pasted content** (this is what replaces a runtime's missing "recall the same agent" primitive — a fresh agent reading its own prior artifact ≡ memory recovery). Only the **fast single-pass** tier (no subagents, no rounds) may stay in-conversation. **Governance-mode exception (§11.6):** debate role artifacts are persisted **into the `_governance/G-*.md` candidate file** (its `## Debate artifacts`), the cross-session source of truth; a governance run's `_proposals/<run-id>/` is at most a working mirror, never the authority.
 
-`STATUS.md` (the run index; the ONLY index file — never a `README`) carries: `run_type: single | campaign | scheduled`, `current_round`, `gate_state`, an artifacts table (`file → role → round → current | superseded-by-X`), `blockers`, `next_action`. The orchestrator **validates it at preflight** (§9): round number monotonic non-decreasing, supersedes chain intact, every consumer reads only `current` artifacts — abort on violation. This validation is what makes round-count tampering visible (enforcement, not mere discipline).
+`STATUS.md` (the run index; the ONLY index file — never a `README`) carries: `run_type: single | campaign`, `current_round`, `gate_state`, an artifacts table (`file → role → round → current | superseded-by-X`), `blockers`, `next_action`. The orchestrator **validates it at preflight** (§9): round number monotonic non-decreasing, supersedes chain intact, every consumer reads only `current` artifacts — abort on violation. This validation is what makes round-count tampering visible (enforcement, not mere discipline).
 
-**Two STATUS scopes (F-A8, R25).** The above is the **run-level** index (`_proposals/<run-id>/STATUS.md`). A **campaign** additionally maintains a **separate campaign-level ledger** — a distinct file that **coexists with** (never replaces) the per-run ones — with minimal fields: `campaign-id`, each wave's state, the current phase, the next human gate, done/pending counts, and a pointer to `_campaigns/<id>/binding-verdicts.md`. It is the substrate for the flow's progress display (terminal text now, UI later).
+**Two STATUS scopes (F-A8, R25).** The above is the **run-level** index (`_proposals/<run-id>/STATUS.md`). A **campaign** additionally maintains a **separate campaign-level ledger** — a distinct file that **coexists with** (never replaces) the per-run ones — with minimal fields: `campaign-id`, each wave's state, the current phase, the next human gate, done/pending counts, and a pointer to `_campaigns/<id>/binding-verdicts.md`. It is the substrate for the flow's progress display.
 
 **Stable IDs**
 - Question: root `Q0`; baseline `QB1..QB8`; staged `QS-<orient|chal|synth>-n`.
@@ -31,5 +31,5 @@ Every role reads/writes a **named artifact** with stable IDs and exact field nam
 
 **Fixed terminology:** `answerability` (Reader), `sufficiency` (Distiller), `relationship_verdict` (Comparator — NOT "route"; only the Distiller emits `route`). Verdict tokens `pass | reject`; thinness `thin`. The Critic receives `question.out` directly (its coverage gate needs the `QB*`/`QS*` IDs).
 
-**Heading = key.** An agent's `<structured_returns>` section labels (e.g. `CLAIM INVENTORY`, `RELATIONSHIP VERDICT`, `HARD GATES`) **are** the contract keys above — the orchestrator parses by them, so labels must stay stable. (V1 reads the labelled Markdown blocks; V2 may serialize them to YAML — the keys are the same either way.)
+**Heading = key.** An agent's `<structured_returns>` section labels (e.g. `CLAIM INVENTORY`, `RELATIONSHIP VERDICT`, `HARD GATES`) **are** the contract keys above — the orchestrator parses by them, so labels must stay stable. (a different serialization — e.g. YAML — would keep the same keys either way.)
 

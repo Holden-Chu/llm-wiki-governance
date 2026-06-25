@@ -12,7 +12,7 @@
 
 python3 - <<'PY'
 import re, subprocess, sys, os, json, datetime
-# Shared codename detector (Part 1.7 A3) — single source of truth, also used by
+# Shared codename detector — single source of truth, also used by
 # lint 13f / ingest Stage B / critic §5.15. Fail-open if unavailable.
 sys.path.insert(0, os.path.expandvars("${CLAUDE_PLUGIN_ROOT}/lib"))
 try:
@@ -39,7 +39,7 @@ def staged_deleted():
 
 def added_log_lines():
     """ADDED lines of the staged wiki/log.md only (a NEW entry this commit) — never the whole
-    append-only file (an old line must not authorize a fresh drift edit; codex BLOCKER)."""
+    append-only file (an old line must not authorize a fresh drift edit)."""
     try:
         r = subprocess.run(["git", "diff", "--cached", "-U0", "--", "wiki/log.md"],
                            capture_output=True, text=True, timeout=30)
@@ -59,7 +59,7 @@ problems = []
 GUARDED = re.compile(r"^wiki/(sources|concepts|entities|syntheses)/.+\.md$|^wiki/index\.md$")
 guarded_deletes = [f for f in staged_deleted() if GUARDED.match(f)]
 # fail-CLOSED at the hard edge: once a guarded write/delete is staged, a later validation
-# exception must REJECT, never silently allow (codex RISK).
+# exception must REJECT, never silently allow.
 guarded_present = any(GUARDED.match(f) for f in files) or bool(guarded_deletes)
 
 try:
@@ -78,7 +78,7 @@ try:
     # Knowledge pages (4 dirs) need a valid .write-auth.json target OR a NEWLY-ADDED wiki/log.md
     # line naming them in THIS commit's staged diff. The auth artifact is transient (gitignored,
     # deleted post-batch) so the committed log is the durable record — but ONLY its added lines
-    # count: an old append-only line must never authorize a fresh drift edit (codex BLOCKER).
+    # count: an old append-only line must never authorize a fresh drift edit.
     # index.md rides along (auth target / new log line / an authorized knowledge page present);
     # a standalone index rewrite with none of those is drift. log.md is the audit vehicle (NOT in
     # `guarded`), so it cannot self-authorize. A present .write-auth.json MUST be valid (sanctioned
@@ -174,7 +174,7 @@ try:
                     "(spec §5.15). Ambiguous R*/C*/D* are advisory (lint), not blocked here; "
                     "set frontmatter 'pipeline_subject: true' only for genuine pipeline-subject pages.")
 except Exception:
-    # fail-CLOSED if guarded paths are staged but validation raised (codex RISK); else fail-open.
+    # fail-CLOSED if guarded paths are staged but validation raised; else fail-open.
     sys.exit(1 if guarded_present else 0)
 
 if problems:

@@ -20,7 +20,7 @@ This skill is **global** but operates on knowledge-vault-relative paths (`wiki/`
 - **Preflight** — vault-root gate
 - **Trigger** · **Two modes** (health-check default + governance resolution)
 - **Governance resolution flow** (`/lint governance`)
-- **Checks**: 1 backlog · 2 fleeting · 3 dialogs · 4 dead-links · 5 orphans · 6 missing-concepts · 7 contradictions · 8 tag-health · 9 low-confidence · 10 legacy · 11 proposed-concepts · 12 article-docs · 13 epistemic page-type (13.0 hard-gate · 13a–13d depth · 13e governance candidates · 13f prose-voice) · 14 schema · 15 entry-file drift
+- **Checks**: 1 backlog · 2 fleeting · 3 dialogs · 4 dead-links · 5 orphans · 6 missing-concepts · 7 contradictions · 8 tag-health · 9 low-confidence · 10 legacy · 11 proposed-concepts · 12 stale-articles · 13 epistemic page-type (13.0 hard-gate · 13a–13d depth · 13e governance candidates · 13f prose-voice) · 14 schema · 15 entry-file drift
 - **Report format** · **log append** · **golden rules**
 
 ## Trigger
@@ -31,7 +31,7 @@ This skill is **global** but operates on knowledge-vault-relative paths (`wiki/`
 
 ## Two modes — health-check (default) + governance resolution (R21)
 
-`/lint` runs the **health-check** (the Checks below → report → optional user-approved mechanical repair). **`/lint governance`** runs the **governance resolution** layer — absorbed from ingest (R21): lint now both *detects/files* governance candidates (§13e) **and** *resolves* them, closing the detect→resolve loop in one skill. `/ingest` is left as pure extraction (fast/medium/deep).
+`/lint` runs the **health-check** (the Checks below → report → optional user-approved mechanical repair). **`/lint governance`** runs the **governance resolution** layer: lint both *detects/files* governance candidates (§13e) **and** *resolves* them, closing the detect→resolve loop in one skill. `/ingest` is left as pure extraction (fast/medium/deep).
 
 ### Mode: governance resolution (`/lint governance`) — resolve the `_governance/` queue (spec §11)
 
@@ -45,7 +45,7 @@ detect (lint §13e) → file _governance/ candidate (§11.1) → triage (§11.4)
                       Stage B link-network rewrite (§11.7) → dead-link verify
 ```
 
-Resolves page-evolution problems **between existing wiki pages**. Schema, routes, and the write contract live in **`${CLAUDE_PLUGIN_ROOT}/pipeline/mode-governance.md`** (§11; `§N` anchors preserved — locate via the Section Map in `distillation-pipeline.md`) — read it before running; this section only sequences. **Diagnostic-end orchestration** (run-ledger `_lint_runs/`, finding→repair handoff, the `_lint_runs/`↔`_governance/` boundary, and the `check_governance_ready.py` write-back enforcement) → **`references/governance-orchestration.md`** (WS7). **The role agents are shared with ingest** (`ingest-*`, spawned in `mode: governance`) — R21 renamed but did **not** split the engine; lint is simply the orchestrator for the governance path.
+Resolves page-evolution problems **between existing wiki pages**. Schema, routes, and the write contract live in **`${CLAUDE_PLUGIN_ROOT}/pipeline/mode-governance.md`** (§11; `§N` anchors preserved — locate via the Section Map in `distillation-pipeline.md`) — read it before running; this section only sequences. **Diagnostic-end orchestration** (run-ledger `_lint_runs/`, finding→repair handoff, the `_lint_runs/`↔`_governance/` boundary, and the `check_governance_ready.py` write-back enforcement) → **`references/governance-orchestration.md`**. **The role agents are shared with ingest** (`ingest-*`, spawned in `mode: governance`); lint is simply the orchestrator for the governance path.
 
 **Preflight (same gate as ingest's deep tier).** Detect subagent capability + standing authorization: the vault root instructions (`CLAUDE.md`/`AGENTS.md` workflows section) authorize spawning the `ingest-*` agents in `mode: governance` under `/lint governance` — do not re-ask per run. Subagents available (Mode 1/2) but no authorization → **ABORT + ask once**; no subagent mechanism (Mode 3) → sequential fallback (not an abort); ambiguous → fail-closed. **`kind: redistill` candidates are NOT resolved here** — route them immediately to `/ingest` (single-page re-distill via §9 Stage B); they never enter triage or the debate (§11.1).
 
@@ -72,7 +72,7 @@ Resolves page-evolution problems **between existing wiki pages**. Schema, routes
 | 9 | Low-confidence pages | mechanical |
 | 10 | Deprecated patterns / legacy folders | mechanical |
 | 11 | Stale proposed concepts/entities | mechanical |
-| 12 | Article process-docs lifecycle | mechanical |
+| 12 | Stale shipped-article drafts | mechanical |
 | 13 | Epistemic page-type lint (13.0 hard-gate · 13a–d depth · 13e governance candidates · 13f prose-voice) | semantic |
 | 14 | Wiki schema canonical-field lint | mechanical |
 | 15 | Vault entry-file drift (CLAUDE.md vs generated AGENTS.md) | mechanical |
@@ -92,9 +92,7 @@ Respond in the vault's **write-back language** (`language.writeback_label`, reso
 
 ## 🕰️ Transition zone check
 - writings/fleeting/ over 30 days: K items — suggest promote or delete [list]
-- shipped + 60 days article process docs: N items — suggest promote to wiki/ or delete [list]
-- shipped + 30 days article _variants: M items — suggest delete (unless marked as a positive reference) [list]
-- shipped but no process trail articles: K items (advisory) [list]
+- shipped + 60 days article drafts: N items — suggest promote insight to wiki/ or archive [list]
 
 ## 🚨 Failing (incomplete-criteria FAIL — missing a hard-gate required item)
 - [type] [[wiki/...]] missing [criterion] [list]

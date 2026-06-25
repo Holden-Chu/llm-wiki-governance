@@ -1,4 +1,4 @@
-# Lint governance orchestration — diagnostic-end run-ledger + boundary (WS7)
+# Lint governance orchestration — diagnostic-end run-ledger + boundary
 
 > the only true structural gap: lint's **diagnostic end** lacks orchestration (cross-session resume, diagnostic→repair handoff, run-ledger). This file defines the skeleton.
 > Governance **execution details** (precise route-vocabulary semantics, §11.7 link-rewrite edge cases, debate-trigger strategy) still point to `${CLAUDE_PLUGIN_ROOT}/pipeline/mode-governance.md` (§11), marked just-in-time.

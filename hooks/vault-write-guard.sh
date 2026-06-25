@@ -254,7 +254,7 @@ try:
         elif str(rel) == "context/wiki-purpose.md":
             # full validation (event/run_id/list-targets/TTL + this path in targets[]) AND the
             # event must be curator-manual specifically — a stale or mis-targeted artifact must
-            # not rewrite the scope charter (F-A6; codex NEW-ISSUE: was event-only).
+            # not rewrite the scope charter (F-A6).
             reason = check_auth(rp, vault)
             ev = None
             try:

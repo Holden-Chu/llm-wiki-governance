@@ -44,5 +44,4 @@ default = "supervised"          # supervised (human approves each write) | auton
 # so a missing cross-family critic degrades the tier rather than blocking. Set to "block"
 # to require a cross-family pass (the strict cross-model-review posture).
 cross_family_unavailable = "downgrade"
-same_family = "claude"                  # your primary drafting family
 cross_families = ["codex", "gemini"]    # families used for the independent cross-check
