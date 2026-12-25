@@ -17,4 +17,4 @@
 
 1. **Codex Desktop `spawn_agent` read-only** — confirm `spawn_agent` enforces a read-only sandbox for the drafting roles; if not, run them via `codex exec --ephemeral --sandbox read-only` (Stage A read-only must hold at the sandbox level, not by prompt). Verify at use.
 2. **Codex `$ingest` entrypoint + `${CLAUDE_PLUGIN_ROOT}/skills/` exposure** — confirm `$ingest` and `/ingest` both launch. Verify in your runtime after install.
-3. **`agy` runtime** — re-verify the `gemini-analyzer` read-only path (auth + `--sandbox`) end-to-end after install.
+3. **Analyzer CLIs stay read-only** — run `python3 bin/live_readonly_check.py` after install and after every analyzer CLI update (it calls the real models). `agy --sandbox` alone does not stop file writes; the deny rules in `bin/cross_critic.py` do.

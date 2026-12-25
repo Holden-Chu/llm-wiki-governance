@@ -25,12 +25,18 @@ A critic analyzer is a **read-only** wrapper around a CLI from another family. I
 |---|---|
 | **Input** | the candidate drafts/deltas + the §5 reject conditions (the focus) + the Stage-A framing sentence ("this is a proposal; the vault is intentionally unwritten — judge the artifacts as text, not as disk truth"). |
 | **Output** | a verdict in the **same schema as the same-family Critic** (so the moderator can align findings one-to-one): per-finding `{severity, location, why, suggested_fix}` + an overall `pass | reject` + `verdict_provenance`. |
-| **Sandbox** | read-only on every call (e.g. `codex exec --sandbox read-only`, `gemini --approval-mode plan`, tool-level read-only). The analyzer never writes. |
+| **Sandbox** | read-only on every call, enforced by the CLI's own flags or permission rules and never by the prompt alone. The analyzer never writes. The shipped flags live in `bin/cross_critic.py`: `codex` uses its read-only OS sandbox, `claude` exposes only Read, Glob and Grep, and `agy` runs with auto mode off and deny rules for writes, shell, URLs and MCP (`agy --sandbox` alone still lets it write files). |
 | **Provenance** | record `family`, `command_form`, `exit_status` so a stand-in family is never mislabelled as the requested one. |
 
 See `agents/claude/*-analyzer.md` and `agents/codex/*-analyzer.toml` for the shipped adapters
-(codex / claude / gemini). To add your own: write a read-only wrapper for your CLI that meets
-the table above, then add its family name to `critic.gate.cross_families`.
+(codex / claude / gemini). They all call the shared runner `bin/cross_critic.py`. To add your own:
+write a read-only wrapper for your CLI that meets the table above, then add its family name to
+`critic.gate.cross_families`.
+
+CLI defaults change between releases, so check the real behavior after installing or updating an
+analyzer CLI: `python3 bin/live_readonly_check.py [codex] [claude] [gemini]` asks each one to write
+into a throwaway repo and fails if anything changed. It calls real models; the offline tests
+(`python3 bin/test_cross_critic.py`) do not.
 
 ## The hard rule: never self-analyze
 

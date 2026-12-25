@@ -36,6 +36,9 @@ jobs:
       - name: packet linter self-test (English placeholder detection)
         run: python3 skills/ingest/scripts/packet_linter.py --self-test
 
+      - name: critic runner tests (fake CLIs, no model calls)
+        run: python3 bin/test_cross_critic.py
+
       - name: write-path hook fixtures (detection + W1 commit-auth + W3 revert)
         run: |
           bash hooks/test_vault_hooks.sh
